@@ -1,14 +1,16 @@
 package proyectoarc_servidor;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+
 import java.net.ServerSocket;
 import java.net.Socket;
 
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+
+
 
 public class Servidor {
         private int n;
@@ -32,16 +34,20 @@ public class Servidor {
         public void conectarTCP(){
             try(ServerSocket socketServidorInicio = new ServerSocket(puerto)){
                 System.out.println("Servidor esperando respuesta");
-                try(Socket socketCliente = socketServidorInicio.accept()){
-                    PrintWriter salida = new PrintWriter(socketCliente.getOutputStream(), true);
-                    BufferedReader entrada = new BufferedReader(new InputStreamReader(socketCliente.getInputStream()));
-                    String mensaje = entrada.readLine();
+                try
+                (
+                Socket socketCliente = socketServidorInicio.accept();
+                DataOutputStream salida = new DataOutputStream(socketCliente.getOutputStream());
+                DataInputStream entrada = new DataInputStream(socketCliente.getInputStream())
+                )
+                {
+                    String mensaje = entrada.readUTF();
                     System.out.println(mensaje);
                     System.out.println("El servidor TCP ha sido iniciado en el puerto " + (puerto));
-                    salida.println(n);
-                    salida.println(v);
-                    salida.println(i);
-                    salida.println("Numero de clientes, vecinos por grupo e iteraciones enviados por servidor");
+                    salida.writeInt(n);
+                    salida.writeInt(v);
+                    salida.writeInt(i);
+                    salida.writeUTF("Numero de clientes, vecinos por grupo e iteraciones enviados por servidor");
                 }
             }
             catch(Exception e){
