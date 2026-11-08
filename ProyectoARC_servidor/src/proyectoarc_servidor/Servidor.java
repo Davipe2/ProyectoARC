@@ -40,7 +40,7 @@ public class Servidor {
     private final ByteBuffer bufferSalida = ByteBuffer.allocate(1024);
     
     public Servidor(int _n, int _v, int _i){
-        puertoTCP = 5001;
+        puertoTCP = 5000;
         puertoUDP = 7001;
         sesiones = new SesionCliente[10];
         
@@ -59,6 +59,7 @@ public class Servidor {
             // Establecer conexion TCP
             conectarTCP();
 
+            System.out.println("Servidor TCP listo y escuchando en el puerto " + puertoTCP);
             // Bucle UDP de escucha
             Thread hiloUDP = new Thread(this::bucleEscuchaUDP, "Hilo-UDP-Servidor");
             hiloUDP.start();
@@ -122,13 +123,6 @@ public class Servidor {
 
     public void bucleEscuchaTCP() {
         try {
-            serverSocket = new ServerSocket();
-            serverSocket.setReuseAddress(true);
-            serverSocket.bind(new InetSocketAddress(puertoTCP));
-            // Timeout corto para que accept() no congele el hilo si nadie se conecta
-            serverSocket.setSoTimeout(20); 
-
-            System.out.println("Servidor TCP listo y escuchando en el puerto " + puertoTCP);
 
             int totalConectados = 0;
 
@@ -224,7 +218,7 @@ public class Servidor {
                 } catch (InterruptedException ignored) {}
             }
 
-        } catch (IOException e) {
+        } catch (Exception e) {
             System.err.println("Fallo al inicializar serverSocket: " + e.getMessage());
         }
     }
