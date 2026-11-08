@@ -14,7 +14,12 @@ public class ManagerCliente {
         this.scanner = new Scanner(System.in);
     };
 
-
+    public void run() {
+        int numeroClientes = solicitarNumeroClientes();
+        int iteraciones = solicitarIteraciones();
+        crearClientes(numeroClientes , iteraciones);
+    }
+    
     public void crearClientes(int n, int i){
         for(int j = 0; j < n; j++) {
             Cliente c = new Cliente();
@@ -24,12 +29,6 @@ public class ManagerCliente {
         }
     }
     
-    public void run() {
-        int numeroClientes = solicitarNumeroClientes();
-        int iteraciones = solicitarIteraciones();
-        crearClientes(numeroClientes , iteraciones);
-    }
-
     public int solicitarNumeroClientes(){
         try{
             System.out.print("Ingrese el numero de clientes a crear: ");

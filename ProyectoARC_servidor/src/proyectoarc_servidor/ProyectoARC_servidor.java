@@ -5,11 +5,26 @@ import java.util.Scanner;
 public class ProyectoARC_servidor {
 
     public static void main(String[] args) {
-        Servidor servidor = new Servidor(10000, 10000, 1);
+        System.out.print("Arrancando el servidor... \n");
+        int v = solicitarNumeroVecinos();
+        Servidor servidor = new Servidor(10000, v, 1);
+        
         try {
             servidor.run();
         } catch (Exception e) {
             System.err.println("Error en la conexion del servidor");
+        }
+    }
+    
+    public static int solicitarNumeroVecinos(){
+        try{
+            Scanner scanner = new Scanner(System.in);
+            System.out.print("Ingrese el numero de vecinos por grupo: ");
+            int numeroVecinos = scanner.nextInt();
+            return numeroVecinos;
+        } catch (Exception e) {
+            System.err.println("Error al leer el numero de vecinos: " + e.getMessage());
+            return 0; // Retorna 0 en caso de error
         }
     }
     

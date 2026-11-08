@@ -47,20 +47,34 @@ public class Servidor {
         try {
         this.socketUDP = new DatagramSocket(this.puertoUDP);
         } catch (Exception e) {}
-
+        
         activo = true;
         n= _n;
         v = _v;
         i = _i;    
+    }
+    
+    public Servidor(){
+        puertoTCP = 5000;
+        puertoUDP = 7001;
+        sesiones = new SesionCliente[10];
+        
+        try {
+        this.socketUDP = new DatagramSocket(this.puertoUDP);
+        } catch (Exception e) {}
+        
+        activo = true;   
     }
         
     public void run() throws IOException {
         try {
             // Establecer conexion TCP
             conectarTCP();
-
+            
             System.out.println("Servidor TCP listo y escuchando en el puerto " + puertoTCP);
+            
             // Bucle UDP de escucha
+            
             Thread hiloUDP = new Thread(this::bucleEscuchaUDP, "Hilo-UDP-Servidor");
             hiloUDP.start();
 
@@ -83,18 +97,18 @@ public class Servidor {
             while (activo) {
                 // receive() bloquea este hilo sin afectar al hilo TCP
                 socketUDP.receive(paqueteEntrante);
-
+                
                 bufferDecodificador.position(0);
                 bufferDecodificador.limit(paqueteEntrante.getLength());
-
                 TipoPaquete tipo = TipoPaquete.desdeId(bufferDecodificador.get());
                 switch (tipo) {
                     case ITERACION -> {
                         PaqueteIteracion iter = new PaqueteIteracion();
                         iter.LeerDe(bufferDecodificador);
                         // Reenvio de las iteraciones
-                        int inicio = (iter.id_origen % tam_max_grupo) * tam_max_grupo;
-
+                        int inicio = (iter.id_origen / tam_max_grupo) * tam_max_grupo;
+                        
+                        System.out.println("Recibido de: " + iter.id_origen + " enviando a su grupo");
                         for (int i = inicio; i < inicio + tam_max_grupo; i++) {
                             if(i != iter.id_origen && sesiones[i] != null)
                                 sesiones[i].enviarPaqueteUDP(iter, bufferUDPSalida, socketUDP);
@@ -158,7 +172,7 @@ public class Servidor {
                                     idAsignada,
                                     solicitud.id_grupo, 
                                     v,
-                                    7000,
+                                    puertoUDP,
                                     false
                                 );
                                 sesion.enviarPaqueteTCP(respuesta, bufferSalida);
@@ -229,5 +243,9 @@ public class Servidor {
                 s.close();
             } catch (IOException ignored) {}
         }
+    }
+    
+    public void setV(int _v){
+        v = _v;
     }
 }

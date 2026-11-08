@@ -27,10 +27,11 @@ public class Cliente implements Runnable {
     
     private boolean activo;
     
-    private final int puertoUDP_local;
     private final int puertoTCP_servidor;
-    private final int puertoUDP_servidor = 0;
     private final String ip_servidor;
+    
+    private int puertoUDP_local;
+    private int puertoUDP_servidor = 0;
 
     private DatagramSocket socketUDP;
 
@@ -48,14 +49,19 @@ public class Cliente implements Runnable {
 
     public Cliente () {
         puertoTCP_servidor = 5000;
-        puertoUDP_local = 7000;
+        //puertoUDP_local = 7000;
         ip_servidor = "127.0.0.1";
         // Inicializacion del socket UDP local
         try {
-        this.socketUDP = new DatagramSocket(this.puertoUDP_local);
+        this.socketUDP = new DatagramSocket();
+        this.puertoUDP_local = this.socketUDP.getLocalPort();
         } catch (Exception e) {}
         activo = true;
         respuestas = 0;
+    
+    activo = true;
+    respuestas = 0;
+
     }
 
     @Override
@@ -69,7 +75,7 @@ public class Cliente implements Runnable {
                 System.err.println("No se pudo completar el registro en el servidor.");
                 return;
             }
-
+            
             // 3. Arrancamos el hilo dedicado exclusivamente a escuchar datagramas UDP
             Thread hiloUDP = new Thread(this::bucleEscuchaUDP, "Hilo-UDP-" + this.id);
             hiloUDP.start();
@@ -103,8 +109,8 @@ public class Cliente implements Runnable {
         this.streamEntrada = this.socket.getInputStream();
         this.streamSalida = this.socket.getOutputStream();
 
-        System.out.println("Conectado con exito a " + this.ip_servidor + ":" + getPuertoServidor());
-        System.out.println("Puerto local asignado a este cliente: " + getPuertoLocal());
+        //System.out.println("Conectado con exito a " + this.ip_servidor + ":" + getPuertoServidor());
+        //System.out.println("Puerto local asignado a este cliente: " + getPuertoLocal());
     }
 
     private boolean solicitarID() throws IOException {
@@ -132,9 +138,10 @@ public class Cliente implements Runnable {
         // Guardamos la configuracion asignada
         this.id = respuesta.id_asignada;
         this.tam_grupo = respuesta.tam_grupo;
-        //this.puerto_udp_servidor = respuesta.puerto_udp_servidor;
+        this.id_grupo = id / tam_grupo;
+        this.puertoUDP_servidor = respuesta.puerto_udp_servidor;
 
-        System.out.println("Registro completado con éxito. ID: " + this.id + " | Tamanno grupo: " + this.tam_grupo);
+        System.out.println("Registro completado con éxito. ID: " + this.id + " | Id grupo: " + this.id_grupo + " | Puerto local: " + getPuertoLocal());
         return true;
     }
     
@@ -217,11 +224,14 @@ public class Cliente implements Runnable {
                         if(respuestas >= tam_grupo) {
                             respuestas = 0;
                             iteraciones--;
+                            System.out.println("Cliente " + this.id + ": Recibidas respuestas, quedan: " + iteraciones + " iteraciones");
                         }
                     }
                     default -> {}
                 }
             }
+            System.out.println("Cliente " + this.id + ": Iteraciones terminadas");
+
         } catch (IOException e) {
             if (activo) System.err.println("Error UDP: " + e.getMessage());
         }
@@ -247,12 +257,12 @@ public class Cliente implements Runnable {
         if (socketUDP == null || socketUDP.isClosed()) {
             throw new IOException("Socket UDP cerrado o no inicializado.");
         }
-
+        
         // 1. Limpiamos punteros y serializamos el paquete con ByteBuffer
         bufferUDPSalida.clear();
         paquete.escribirEn(bufferUDPSalida);
         bufferUDPSalida.flip();
-
+        
         // 2. Envolvemos el array en un datagrama indicando dirección y puerto de destino
         DatagramPacket datagrama = new DatagramPacket(
             bufferUDPSalida.array(),
@@ -260,7 +270,7 @@ public class Cliente implements Runnable {
             InetAddress.getByName(ip_servidor),
             puertoUDP_servidor
         );
-
+        
         // 3. Emisión inmediata por la tarjeta de red
         socketUDP.send(datagrama);
     }
