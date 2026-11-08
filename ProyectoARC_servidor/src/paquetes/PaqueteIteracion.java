@@ -11,7 +11,7 @@ public class PaqueteIteracion implements Paquete {
     public float[] coords;
     
     public PaqueteIteracion() {
-        this.id_paquete = (byte) 5;
+        this.id_paquete = (byte) TipoPaquete.ITERACION.getId();
         this.coords = new float[2];
     }
 

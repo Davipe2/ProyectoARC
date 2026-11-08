@@ -11,7 +11,7 @@ public class PaqueteSolicitudAcceso implements Paquete {
     public int puerto_udp_cliente;
 
     public PaqueteSolicitudAcceso() {
-        this.id_paquete = (byte) 1;
+        this.id_paquete = (byte) TipoPaquete.SOLICITUD_ACCESO.getId();
     }
 
     public PaqueteSolicitudAcceso(int id_grupo, int puerto_udp_cliente) {

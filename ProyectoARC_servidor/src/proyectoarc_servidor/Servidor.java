@@ -62,25 +62,45 @@ public class Servidor {
                     bufferEntrada.position(0);
                     bufferEntrada.limit(bytesLeidos);
 
-                    byte tipo = bufferEntrada.get();
-                    if (tipo == (byte) 1) { // PaqueteSolicitudAcceso
-                        PaqueteSolicitudAcceso solicitud = new PaqueteSolicitudAcceso();
-                        solicitud.LeerDe(bufferEntrada);
+                    TipoPaquete tipoPaquete = TipoPaquete.desdeId(bufferEntrada.get());
 
-                        int idAsignada = idContador++;
-                        sesiones[idAsignada] = new SesionCliente(socketCliente);
+                    switch (tipoPaquete) {
+                        case SOLICITUD_ACCESO -> {
+                            PaqueteSolicitudAcceso solicitud = new PaqueteSolicitudAcceso();
+                            solicitud.LeerDe(bufferEntrada);
 
-                        System.out.println("Registrado cliente " + idAsignada + " (Grupo " + 0 + ")");
+                            int idAsignada = idContador++;
+                            sesiones[idAsignada] = new SesionCliente(socketCliente);
 
-                        // Respondemos inmediatamente confirmando el acceso
-                        PaqueteRespuestaAcceso respuesta = new PaqueteRespuestaAcceso(
-                            idAsignada,
-                            0,
-                            10, // tam_grupo
-                            7000,                   // puerto_udp_servidor
-                            false                   // No iniciar todavía hasta que estén todos
-                        );
-                        sesiones[idAsignada].enviar(respuesta, bufferSalida);
+                            System.out.println("Registrado cliente " + idAsignada + " (Grupo " + 0 + ")");
+
+                            // Respondemos inmediatamente confirmando el acceso
+                            PaqueteRespuestaAcceso respuesta = new PaqueteRespuestaAcceso(
+                                idAsignada,
+                                0,
+                                10, // tam_grupo
+                                7000,                   // puerto_udp_servidor
+                                false                   // No iniciar todavía hasta que estén todos
+                            );
+                            sesiones[idAsignada].enviar(respuesta, bufferSalida);
+                        }
+                            
+                        case RESPUESTA_ACCESO -> {;}
+                        
+                        case INICIO_SIMULACION -> {;}
+                            
+                        case CIERRE_SESION -> {;}
+
+                        case ITERACION -> {;}
+
+                        case RESPUESTA_ITERACION -> {;}
+
+                        case LATENCIA -> {;}
+
+                        case ACTUALIZACION_TAM_GRUPO -> {;}
+
+                        default ->
+                            throw new IllegalArgumentException("Tipo de paquete no reconocido");
                     }
                 }
             }

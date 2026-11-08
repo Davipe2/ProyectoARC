@@ -10,7 +10,7 @@ public class PaqueteInicioSimulacion implements Paquete {
     public int tam_grupo;
 
     public PaqueteInicioSimulacion() {
-        this.id_paquete = (byte) 3;
+        this.id_paquete = (byte) TipoPaquete.INICIO_SIMULACION.getId();
     }
 
     public PaqueteInicioSimulacion(int tam_grupo) {

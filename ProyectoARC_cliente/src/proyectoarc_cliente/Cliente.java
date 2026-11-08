@@ -60,21 +60,35 @@ public class Cliente implements Runnable {
                 bufferEntrada.limit(bytesLeidos);
 
                 while (bufferEntrada.hasRemaining()) {
-                    byte tipoPaquete = bufferEntrada.get();
+                    TipoPaquete tipoPaquete = TipoPaquete.desdeId(bufferEntrada.get());
 
                     switch (tipoPaquete) {
-                        case 2 -> {
+                        case SOLICITUD_ACCESO -> {;}
+                            
+                        case RESPUESTA_ACCESO -> {
                             PaqueteRespuestaAcceso paquete = new PaqueteRespuestaAcceso();
                             paquete.LeerDe(bufferEntrada);
                             System.out.println("Paquete de respuesta de acceso recibido");
                         }
-                        default -> {
-                            System.err.println("Tipo de paquete desconocido recibido: " + tipoPaquete);
-                            bufferEntrada.position(bufferEntrada.limit());
-                        }
+                        
+                        case INICIO_SIMULACION -> {;}
+                            
+                        case CIERRE_SESION -> {;}
+
+                        case ITERACION -> {;}
+
+                        case RESPUESTA_ITERACION -> {;}
+
+                        case LATENCIA -> {;}
+
+                        case ACTUALIZACION_TAM_GRUPO -> {;}
+
+                        default ->
+                            throw new IllegalArgumentException("Tipo de paquete no reconocido");
                     }
                 }
             }
+            
         } catch (Exception e) {
             if (activo) {
                 System.err.println("Error en la conexión: " + e.getMessage());

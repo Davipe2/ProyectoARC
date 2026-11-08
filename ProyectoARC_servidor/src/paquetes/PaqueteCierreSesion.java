@@ -10,7 +10,7 @@ public class PaqueteCierreSesion implements Paquete {
     public int id_cierre;
 
     public PaqueteCierreSesion() {
-        this.id_paquete = (byte) 4;
+        this.id_paquete = (byte) TipoPaquete.CIERRE_SESION.getId();
     }
 
     public PaqueteCierreSesion(int id_cierre) {
