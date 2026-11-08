@@ -269,6 +269,14 @@ public class Cliente implements Runnable {
         return (socket != null && socket.isConnected()) ? socket.getPort() : -1;
     }
 
+    public int getIteracionesRestantes() {
+        return iteraciones;
+    }
+
+    public void setIteraciones(int iteraciones) {
+        this.iteraciones = iteraciones;
+    }
+
     public int getPuertoLocal() {
         return (socket != null && socket.isConnected()) ? socket.getLocalPort() : -1;
     }

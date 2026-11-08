@@ -1,41 +1,52 @@
 
 package proyectoarc_cliente;
 
-import java.net.InetSocketAddress;
-import java.net.Socket;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.io.IOException;
 import java.util.Scanner;
 
 
 
 public class ManagerCliente {
 
-    
+    private Scanner scanner;
 
     
-    public ManagerCliente(){};
+    public ManagerCliente(){
+        this.scanner = new Scanner(System.in);
+    };
 
 
-    public static void crearClientes(int n){
+    public void crearClientes(int n, int i){
         for(int j = 0; j < n; j++) {
-            Thread hilo = new Thread(new Cliente());
+            Cliente c = new Cliente();
+            c.setIteraciones(i);
+            Thread hilo = new Thread(c);
             hilo.start();
         }
     }
     
     public void run() {
         int numeroClientes = solicitarNumeroClientes();
-        crearClientes(numeroClientes);
+        int iteraciones = solicitarIteraciones();
+        crearClientes(numeroClientes , iteraciones);
     }
+
     public int solicitarNumeroClientes(){
-        try(Scanner scanner = new Scanner(System.in)) {
+        try{
             System.out.print("Ingrese el numero de clientes a crear: ");
             int numeroClientes = scanner.nextInt();
             return numeroClientes;
         } catch (Exception e) {
             System.err.println("Error al leer el numero de clientes: " + e.getMessage());
+            return 0; // Retorna 0 en caso de error
+        }
+    }
+    public int solicitarIteraciones(){
+        try{
+            System.out.print("Ingrese el numero de iteraciones: ");
+            int iteraciones = scanner.nextInt();
+            return iteraciones;
+        } catch (Exception e) {
+            System.err.println("Error al leer el numero de iteraciones: " + e.getMessage());
             return 0; // Retorna 0 en caso de error
         }
     }
