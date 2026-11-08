@@ -1,80 +1,119 @@
 
 package proyectoarc_cliente;
-
+/* 
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.util.concurrent.ThreadLocalRandom;
+import java.nio.ByteBuffer;*/
+
+import paquetes;
+
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.Socket;
+import java.net.InetAddress;
 import java.nio.ByteBuffer;
 
 
-public class Cliente implements Runnable{
-    private int puerto = 5000;
+public class Cliente implements Runnable {
     private int id;
-    private int vecinos;
-    private int grupo;
+    private int id_grupo;
+    private int tam_grupo;
     private int iteraciones;
-    private int[] coords = new int[2];
+    private float[] coords = new float[2];
+
+    private boolean conectado;
+    
+    private final int puerto_servidor;
+    private final string ip_servidor;
+    private final Socket socket;
+
+    private final InputStream streamEntrada;
+    private final OutputStream streamSalida;
+
+    private final byte[] arrayEntrada = new byte[1024];
+    private final ByteBuffer bufferEntrada = new ByteBuffer.wrap(ArrayEntrada);
+    private final ByteBuffer bufferSalida = new ByteBuffer.allocate(1024);
+
+    public Cliente () {
+        puerto_servidor = 5000;
+        ip_servidor = "127.0.0.1";
+        conectar();
+        conectado = true;
+    }
 
     @Override
-    public void run(){
-        String ip_server = "127.0.0.1";
-        try(DatagramSocket socket_cliente = new DatagramSocket()){
-            String mensaje = "Cliente solicitando ID";
-            byte[] bufferSalida = mensaje.getBytes();
-            InetAddress direccionServidor = InetAddress.getByName(ip_server);
-            DatagramPacket paquete = new DatagramPacket(bufferSalida, bufferSalida.length, direccionServidor, puerto);
-            socket_cliente.send(paquete);
-            
-            byte[] bufferEntrada = new byte[1024];
-            DatagramPacket paqueteRecibido = new DatagramPacket(bufferEntrada, bufferEntrada.length);
-            socket_cliente.receive(paqueteRecibido);
-            
-            String mensajeid = new String(paqueteRecibido.getData(), 0, paqueteRecibido.getLength());
-            this.id = Integer.parseInt(mensajeid);
-            System.out.println("Soy el cliente " + this.id + " y estoy en el grupo " + this.id/this.vecinos);
-            int confirmaciones = 0;
-            for(int j = 0; j < this.iteraciones; j++){
-                generateCoords();
-                ByteBuffer buffer = ByteBuffer.allocate(8);
-                buffer.putInt(this.coords[0]);
-                buffer.putInt(this.coords[1]);
-                byte[] bufferCoords = buffer.array();
-                DatagramPacket paqueteCoords = new DatagramPacket(bufferCoords, bufferCoords.length, direccionServidor, puerto);
-                socket_cliente.send(paqueteCoords);
-                confirmaciones = 0;
-                while(confirmaciones < this.vecinos){
-                    DatagramPacket paqueteRecibidoVecino = new DatagramPacket(bufferEntrada, bufferEntrada.length);
-                    socket_cliente.receive(paqueteRecibidoVecino);
-                    String mensajeVecino = new String(paqueteRecibidoVecino.getData(), 0, paqueteRecibidoVecino.getLength());
-                    System.out.println("Cliente " + this.id + " ha recibido las coordenadas del vecino " + mensajeVecino);
+    public void run() {
+        try {
+            while (conectado) {
+                int bytesLeidos = streamEntrada.read(arrayEntrada);
+                if (bytesLeidos == -1) {
+                    break;
+                }
+
+                bufferEntrada.position(0);
+                bufferEntrada.limit(bytesLeidos);
+
+                while (bufferEntrada.hasRemaining()) {
+                    byte tipoPaquete = bufferEntrada.get();
+
+                    switch (tipoPaquete) {
+                        case 2 -> {
+                            PaqueteRespuestaAcceso paquete = new PaqueteRespuestaAcceso();
+                            paquete.LeerDe(bufferEntrada);
+                            System.out.println("Paquete de respuesta de acceso recibido");
+                        }
+                        default -> {
+                            System.err.println("Tipo de paquete desconocido recibido: " + tipoPaquete);
+                            bufferEntrada.position(bufferEntrada.limit());
+                        }
+                    }
                 }
             }
+        } catch (IOException e) {
+            if (conectado) {
+                System.err.println("Error en la conexión: " + e.getMessage());
+            }
         }
-        catch(Exception e){
-            System.out.println("Ha ocurrido un error");
-        }
-    }
-    public Cliente(int v, int i){
-        vecinos = v;
-        iteraciones = i;
-    }
-    
-    public void setId(int id) {
-        this.id = id;
-    }
-    
-    public void generateCoords() {
-        this.coords[0] = ThreadLocalRandom.current().nextInt(-50,50);
-        this.coords[1] = ThreadLocalRandom.current().nextInt(-50,50);
-    }
-    
-    public int getId() {
-        return id;
     }
 
-    public int[] getCoords() {
-        return coords;
+    public synchronized void conectar() throws Exception {
+        if (this.socket != null && !this.socket.isClosed() && this.socket.isConnected()) {
+            return; // Ya está conectado
+        }
+
+        this.socket = new Socket();
+        // Conexión con timeout para evitar que el hilo se quede colgado indefinidamente
+        this.socket.connect(new InetSocketAddress(this.ipServidor, this.puerto_servidor), 5000);
+
+        // Desactiva el algoritmo de Nagle para enviar paquetes pequeños de inmediato sin latencia añadida
+        this.socket.setTcpNoDelay(true);
+
+        this.streamEntrada = this.socket.getInputStream();
+        this.streamSalida = this.socket.getOutputStream();
+
+        System.out.println("Conectado con éxito a " + ipServidor + ":" + getPuertoServidor());
+        System.out.println("Puerto local asignado a este cliente: " + getPuertoLocal());
+    }
+
+    public int getPuertoServidor() {
+        return (socket != null && socket.isConnected()) ? socket.getPort() : -1;
+    }
+
+    public int getPuertoLocal() {
+        return (socket != null && socket.isConnected()) ? socket.getLocalPort() : -1;
+    }
+
+
+    private void cerrarRecursos() {
+        conectado = false;
+        try {
+            if (!socket.isClosed()) {
+                socket.close();
+            }
+        } catch (Exception ignored) {}
+        System.out.println("Cliente " + idCliente + " desconectado y recursos liberados.");
     }
 }
 
