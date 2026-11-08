@@ -1,6 +1,6 @@
 
 package proyectoarc_cliente;
-
+/*
 import java.net.Socket;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -40,3 +40,4 @@ public class ManagerCliente {
     }
 }
 
+*/

@@ -1,5 +1,7 @@
 package paquetes;
 
+import java.nio.ByteBuffer;
+
 public class PaqueteRespuestaAcceso implements Paquete {
     
     public static final int TAM_PAQUETE = Byte.BYTES + (4 * Integer.BYTES) + Byte.BYTES; // 18 bytes

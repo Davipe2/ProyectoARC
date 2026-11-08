@@ -7,12 +7,12 @@ import java.net.InetAddress;
 import java.util.concurrent.ThreadLocalRandom;
 import java.nio.ByteBuffer;*/
 
-import paquetes;
+import paquetes.*;
 
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Socket;
-import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 
 
@@ -26,20 +26,23 @@ public class Cliente implements Runnable {
     private boolean conectado;
     
     private final int puerto_servidor;
-    private final string ip_servidor;
-    private final Socket socket;
-
-    private final InputStream streamEntrada;
-    private final OutputStream streamSalida;
+    private final String ip_servidor;
+    private Socket socket;
+    private InputStream streamEntrada;
+    private OutputStream streamSalida;
 
     private final byte[] arrayEntrada = new byte[1024];
-    private final ByteBuffer bufferEntrada = new ByteBuffer.wrap(ArrayEntrada);
-    private final ByteBuffer bufferSalida = new ByteBuffer.allocate(1024);
+    private final ByteBuffer bufferEntrada = ByteBuffer.wrap(arrayEntrada);
+    private final ByteBuffer bufferSalida = ByteBuffer.allocate(1024);
 
     public Cliente () {
         puerto_servidor = 5000;
         ip_servidor = "127.0.0.1";
-        conectar();
+        try { 
+         conectar();
+        } catch (Exception e) {
+            return;
+        }
         conectado = true;
     }
 
@@ -71,7 +74,7 @@ public class Cliente implements Runnable {
                     }
                 }
             }
-        } catch (IOException e) {
+        } catch (Exception e) {
             if (conectado) {
                 System.err.println("Error en la conexión: " + e.getMessage());
             }
@@ -85,7 +88,7 @@ public class Cliente implements Runnable {
 
         this.socket = new Socket();
         // Conexión con timeout para evitar que el hilo se quede colgado indefinidamente
-        this.socket.connect(new InetSocketAddress(this.ipServidor, this.puerto_servidor), 5000);
+        this.socket.connect(new InetSocketAddress(this.ip_servidor, this.puerto_servidor), 5000);
 
         // Desactiva el algoritmo de Nagle para enviar paquetes pequeños de inmediato sin latencia añadida
         this.socket.setTcpNoDelay(true);
@@ -93,7 +96,7 @@ public class Cliente implements Runnable {
         this.streamEntrada = this.socket.getInputStream();
         this.streamSalida = this.socket.getOutputStream();
 
-        System.out.println("Conectado con éxito a " + ipServidor + ":" + getPuertoServidor());
+        System.out.println("Conectado con éxito a " + this.ip_servidor + ":" + getPuertoServidor());
         System.out.println("Puerto local asignado a este cliente: " + getPuertoLocal());
     }
 
@@ -113,7 +116,7 @@ public class Cliente implements Runnable {
                 socket.close();
             }
         } catch (Exception ignored) {}
-        System.out.println("Cliente " + idCliente + " desconectado y recursos liberados.");
+        System.out.println("Cliente " + this.id + " desconectado y recursos liberados.");
     }
 }
 

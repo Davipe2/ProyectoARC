@@ -1,5 +1,7 @@
 package paquetes;
 
+import java.nio.ByteBuffer;
+
 public class PaqueteLatencia implements Paquete {
     
     public static final int TAM_PAQUETE = Byte.BYTES + Integer.BYTES + Float.BYTES; // 9 bytes

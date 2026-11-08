@@ -1,5 +1,7 @@
 package paquetes;
 
+import java.nio.ByteBuffer;
+
 public class PaqueteIteracion implements Paquete {
     
     public static final int TAM_PAQUETE = Byte.BYTES + Integer.BYTES + 2 * Float.BYTES; // 13 Bytes

@@ -11,10 +11,11 @@ public class ProyectoARC_cliente {
 
             // 2. Envolver el Runnable en un Thread y arrancarlo
             Thread hiloEscucha = new Thread(c);
-            c.start();
+            hiloEscucha.start();
 
             System.out.println("Hilo de recepción arrancado y escuchando paquetes...");
             
+            while(true);
         } catch (Exception e) {
             e.printStackTrace();
         }
