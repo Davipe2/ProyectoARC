@@ -11,7 +11,7 @@ public class PaqueteLatencia implements Paquete {
     public float latencia;
 
     public PaqueteLatencia() {
-        this.id_paquete = (byte) 7;
+        this.id_paquete = (byte) TipoPaquete.LATENCIA.getId();
     }
 
     public PaqueteLatencia(int id_origen, float latencia) {

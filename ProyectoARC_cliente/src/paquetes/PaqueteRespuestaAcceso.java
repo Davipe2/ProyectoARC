@@ -14,7 +14,7 @@ public class PaqueteRespuestaAcceso implements Paquete {
     public boolean iniciarSimulacion;
 
     public PaqueteRespuestaAcceso() {
-        this.id_paquete = (byte) 2;
+        this.id_paquete = (byte) TipoPaquete.RESPUESTA_ACCESO.getId();
     }
 
     public PaqueteRespuestaAcceso(int id_asignada, int id_grupo, int tam_grupo, int puerto_udp_servidor, boolean iniciarSimulacion) {

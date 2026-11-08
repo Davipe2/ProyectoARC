@@ -10,7 +10,7 @@ public class PaqueteRespuestaIteracion implements Paquete {
     public int id_destino;
 
     public PaqueteRespuestaIteracion() {
-        this.id_paquete = (byte) 6;
+        this.id_paquete = (byte) TipoPaquete.RESPUESTA_ITERACION.getId();
     }
 
     public PaqueteRespuestaIteracion(int id_destino) {
