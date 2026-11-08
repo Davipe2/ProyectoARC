@@ -29,13 +29,13 @@ public class Cliente implements Runnable {
     
     private final int puertoUDP_local;
     private final int puertoTCP_servidor;
-    private final int puertoUDP_servidor;
+    private final int puertoUDP_servidor = 0;
     private final String ip_servidor;
 
     private DatagramSocket socketUDP;
 
-    private final byte[] arrayUDPEntrada = new byte[1024];
-    private final ByteBuffer bufferUDPEntrada = ByteBuffer.wrap(arrayUDPEntrada);
+    //private final byte[] arrayUDPEntrada = new byte[1024];
+    //private final ByteBuffer bufferUDPEntrada = ByteBuffer.wrap(arrayUDPEntrada);
     private final ByteBuffer bufferUDPSalida = ByteBuffer.allocate(1024);
 
     private Socket socket;
@@ -51,7 +51,9 @@ public class Cliente implements Runnable {
         puertoUDP_local = 7000;
         ip_servidor = "127.0.0.1";
         // Inicialización del socket UDP local
-        this.socketUDP = new DatagramSocket(this.puertoUdpLocal);
+        try {
+        this.socketUDP = new DatagramSocket(this.puertoUDP_local);
+        } catch (Exception e) {}
         activo = true;
         respuestas = 0;
     }
@@ -93,7 +95,7 @@ public class Cliente implements Runnable {
 
         this.socket = new Socket();
         // Conexion con timeout para evitar que el hilo se quede colgado indefinidamente
-        this.socket.connect(new InetSocketAddress(this.ip_servidor, this.puerto_servidor), 5000);
+        this.socket.connect(new InetSocketAddress(this.ip_servidor, this.puertoTCP_servidor), 5000);
 
         // Desactiva el algoritmo de Nagle para enviar paquetes pequennos de inmediato sin latencia annadida
         this.socket.setTcpNoDelay(true);
@@ -107,7 +109,7 @@ public class Cliente implements Runnable {
 
     private boolean solicitarID() throws IOException {
         // Enviamos nuestra solicitud inicial (grupo 0 para nueva asignacion)
-        enviarPaqueteTCP(new PaqueteSolicitudAcceso(0, this.puerto_udp_local));
+        enviarPaqueteTCP(new PaqueteSolicitudAcceso(0, this.puertoUDP_local));
 
         // Lectura bloqueante acotada a la respuesta directa del servidor
         int bytesLeidos = streamEntrada.read(arrayTCPEntrada);
@@ -241,62 +243,26 @@ public class Cliente implements Runnable {
         streamSalida.flush(); // Asegura la salida inmediata hacia la tarjeta de red
     }    
     
-    public synchronized void enviarPaqueteUDP(Paquete paquete, InetAddress destinoIp, int destinoPuerto) throws IOException {
-    if (socketUDP == null || socketUDP.isClosed()) {
-        throw new IOException("Socket UDP cerrado o no inicializado.");
-    }
-
-    // 1. Limpiamos punteros y serializamos el paquete con ByteBuffer
-    bufferUdpSalida.clear();
-    paquete.escribirEn(bufferUdpSalida);
-    bufferUdpSalida.flip();
-
-    // 2. Envolvemos el array en un datagrama indicando dirección y puerto de destino
-    DatagramPacket datagrama = new DatagramPacket(
-        bufferUdpSalida.array(),
-        bufferUdpSalida.limit(),
-        destinoIp,
-        destinoPuerto
-    );
-
-    // 3. Emisión inmediata por la tarjeta de red
-    socketUDP.send(datagrama);
-}
-
-    public Paquete recibirPaqueteUDP() throws IOException {
+    public synchronized void enviarPaqueteUDP(Paquete paquete) throws IOException {
         if (socketUDP == null || socketUDP.isClosed()) {
-            throw new IOException("Socket UDP no disponible.");
+            throw new IOException("Socket UDP cerrado o no inicializado.");
         }
 
-        // 1. Preparamos el contenedor con el array de entrada
-        DatagramPacket datagramaEntrante = new DatagramPacket(arrayUDPEntrada, arrayUDPEntrada.length);
+        // 1. Limpiamos punteros y serializamos el paquete con ByteBuffer
+        bufferUDPSalida.clear();
+        paquete.escribirEn(bufferUDPSalida);
+        bufferUDPSalida.flip();
 
-        // 2. Bloquea hasta que un datagrama llegue a nuestro puerto local
-        socketUDP.receive(datagramaEntrante);
+        // 2. Envolvemos el array en un datagrama indicando dirección y puerto de destino
+        DatagramPacket datagrama = new DatagramPacket(
+            bufferUDPSalida.array(),
+            bufferUDPSalida.limit(),
+            InetAddress.getByName(ip_servidor),
+            puertoUDP_servidor
+        );
 
-        // 3. Ajustamos los limites del ByteBuffer al tamanno real recibido
-        bufferUdpEntrada.position(0);
-        bufferUdpEntrada.limit(datagramaEntrante.getLength());
-
-        // 4. Extraemos el byte de cabecera y deserializamos el paquete correspondiente
-        TipoPaquete tipo = TipoPaquete.desdeId(bufferUdpEntrada.get());
-
-        switch (tipo) {
-            case ITERACION -> {
-                PaqueteIteracion paquete = new PaqueteIteracion();
-                paquete.LeerDe(bufferUdpEntrada);
-                return paquete;
-            }
-            case RESPUESTA_ITERACION -> {
-                PaqueteRespuestaIteracion paquete = new PaqueteRespuestaIteracion();
-                paquete.LeerDe(bufferUdpEntrada);
-                return paquete;
-            }
-            default -> {
-                System.err.println("Paquete UDP no soportado: " + tipo);
-                return null;
-            }
-        }
+        // 3. Emisión inmediata por la tarjeta de red
+        socketUDP.send(datagrama);
     }
 
     public int getPuertoServidor() {
