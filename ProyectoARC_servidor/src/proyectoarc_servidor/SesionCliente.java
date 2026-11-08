@@ -31,11 +31,7 @@ public class SesionCliente {
     }
 
     // Método de envío: obtiene el stream al vuelo sin cerrar la conexión
-    public synchronized void enviar(Paquete paquete, ByteBuffer bufferAux) throws Exception {
-        if (socketTCP.isClosed()) {
-            throw new Exception("Socket cerrado para cliente ");
-        }
-
+    public synchronized void enviar(Paquete paquete, ByteBuffer bufferAux) throws IOException {
         bufferAux.clear();
         paquete.escribirEn(bufferAux);
         bufferAux.flip();

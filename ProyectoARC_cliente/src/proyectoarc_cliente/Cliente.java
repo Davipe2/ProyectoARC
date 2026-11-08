@@ -190,6 +190,9 @@ public class Cliente implements Runnable {
 
         try {
             while (activo && iteraciones != 0) {
+                if(respuestas == 0)
+                    enviarPaqueteUDP(new PaqueteIteracion(this.id, this.coords[0], this.coords[1]));
+                
                 // receive() bloquea este hilo sin afectar al hilo TCP
                 socketUDP.receive(paqueteEntrante);
 
@@ -202,6 +205,7 @@ public class Cliente implements Runnable {
                         PaqueteIteracion iter = new PaqueteIteracion();
                         iter.LeerDe(bufferDecodificador);
                         // Procesar coordenadas del vecino y enviar ACK de vuelta si procede
+                        enviarPaqueteUDP(new PaqueteRespuestaIteracion(iter.id_origen));
                     }
                     case RESPUESTA_ITERACION -> {
                         PaqueteRespuestaIteracion ack = new PaqueteRespuestaIteracion();

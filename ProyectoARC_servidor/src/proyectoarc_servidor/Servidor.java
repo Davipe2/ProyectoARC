@@ -16,6 +16,7 @@ public class Servidor {
     private int i;
     private int v;
     private int latencia_total;
+    private boolean activo;
 
     private ServerSocket serverSocket;
     private SesionCliente[] sesiones;
@@ -106,10 +107,8 @@ public class Servidor {
                 }
             } catch (IllegalArgumentException e) {
                 System.err.println("Error de protocolo con el cliente entrante: " + e.getMessage());
-                cerrarSocketSeguro(socketCliente);
             } catch (IOException e) {
-                System.err.println("Error de comunicacion con un cliente: " + e.getMessage());
-                cerrarSocketSeguro(socketCliente);
+                System.err.println("Error de comunicacion con un cliente: " + e.getMessage());  
             }
         }
     }
