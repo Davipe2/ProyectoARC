@@ -198,15 +198,24 @@ public class Cliente implements Runnable {
         byte[] bufferRecepcion = new byte[1024];
         ByteBuffer bufferDecodificador = ByteBuffer.wrap(bufferRecepcion);
         DatagramPacket paqueteEntrante = new DatagramPacket(bufferRecepcion, bufferRecepcion.length);
-
+        boolean enviado = false;
+        boolean tiempo = false;
+        long tiempoInicio = System.nanoTime();
         try {
-            long tiempoInicio = System.nanoTime();
-            while (activo && iteraciones != 0) {
-                if (!iniciarSimulacion) continue;
+            
+            while (activo) {
                 
-                if(respuestas == 0)
+                if (!iniciarSimulacion) 
+                    continue;
+                
+                if(!enviado && iteraciones != 0) {
                     enviarPaqueteUDP(new PaqueteIteracion(this.id, this.coords[0], this.coords[1]));
-                
+                    enviado = true;
+                    if (!tiempo) {
+                        tiempoInicio = System.nanoTime();
+                        tiempo = true;
+                    }
+                }
                 // receive() bloquea este hilo sin afectar al hilo TCP
                 socketUDP.receive(paqueteEntrante);
 
@@ -227,6 +236,7 @@ public class Cliente implements Runnable {
                         // Registrar confirmación de entrega
                         respuestas++;
                         if(respuestas >= tam_grupo - 1) {
+                            enviado = false;
                             respuestas = 0;
                             iteraciones--;
                             System.out.println("Cliente " + this.id + ": Recibidas respuestas, quedan: " + iteraciones + " iteraciones");
@@ -234,12 +244,13 @@ public class Cliente implements Runnable {
                     }
                     default -> {}
                 }
+                if(iteraciones == 0) break;
             }
 
             long tiempoFin = System.nanoTime();
-
+            System.out.println("Tiempo ini: " + tiempoInicio + " Tiempo fin: " + tiempoFin);
             // Conversion a milisegundos para una lectura mas comoda
-            this.latencia_total = (float) (tiempoFin - tiempoInicio / 1000000000.0);
+            this.latencia_total = (tiempoFin - tiempoInicio) / 1000000.0f;
             System.out.println("Cliente " + this.id + ": Iteraciones terminadas");
 
             enviarPaqueteTCP(new PaqueteLatencia(this.id, this.latencia_total/iteraciones_ini));

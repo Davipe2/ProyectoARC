@@ -26,6 +26,9 @@ public class ManagerCliente {
             c.setIteraciones(i);
             Thread hilo = new Thread(c);
             hilo.start();
+            try {
+            Thread.sleep(50); }
+            catch (Exception e) {}
         }
     }
     
