@@ -1,11 +1,5 @@
 
 package proyectoarc_cliente;
-/* 
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
-import java.net.InetAddress;
-import java.util.concurrent.ThreadLocalRandom;
-import java.nio.ByteBuffer;*/
 
 import paquetes.*;
 
@@ -23,7 +17,7 @@ public class Cliente implements Runnable {
     private int iteraciones;
     private float[] coords = new float[2];
 
-    private boolean conectado;
+    private boolean activo;
     
     private final int puerto_servidor;
     private final String ip_servidor;
@@ -38,18 +32,25 @@ public class Cliente implements Runnable {
     public Cliente () {
         puerto_servidor = 5000;
         ip_servidor = "127.0.0.1";
-        try { 
-         conectar();
-        } catch (Exception e) {
-            return;
-        }
-        conectado = true;
+        activo = true;
     }
 
     @Override
     public void run() {
+        try { 
+         conectar();
+        } catch (Exception e) {
+            System.out.println("Conexion fallida");
+            return;
+        }
+        try { 
+            enviarPaquete(new PaqueteSolicitudAcceso(0, 7000));
+        } catch (Exception e) {
+            System.out.println("No se pudo enviar el paquete solicitud");
+            return;
+        }
         try {
-            while (conectado) {
+            while (activo) {
                 int bytesLeidos = streamEntrada.read(arrayEntrada);
                 if (bytesLeidos == -1) {
                     break;
@@ -75,15 +76,34 @@ public class Cliente implements Runnable {
                 }
             }
         } catch (Exception e) {
-            if (conectado) {
+            if (activo) {
                 System.err.println("Error en la conexión: " + e.getMessage());
             }
         }
     }
 
+    public synchronized void enviarPaquete(Paquete paquete) throws Exception {
+    if (streamSalida == null || socket == null || socket.isClosed()) {
+        throw new Exception("No se puede enviar el paquete: el socket no está activo");
+    }
+
+    // 1. Limpiamos punteros del buffer de salida
+    bufferSalida.clear();
+
+    // 2. El paquete escribe su id y sus campos en el buffer
+    paquete.escribirEn(bufferSalida);
+
+    // 3. Ajustamos limit a la posición actual y volvemos position a 0
+    bufferSalida.flip();
+
+    // 4. Enviamos exactamente los bytes escritos
+    streamSalida.write(bufferSalida.array(), 0, bufferSalida.limit());
+    streamSalida.flush(); // Asegura la salida inmediata hacia la tarjeta de red
+    }    
+    
     public synchronized void conectar() throws Exception {
         if (this.socket != null && !this.socket.isClosed() && this.socket.isConnected()) {
-            return; // Ya está conectado
+            return; // Ya está activo
         }
 
         this.socket = new Socket();
@@ -96,7 +116,7 @@ public class Cliente implements Runnable {
         this.streamEntrada = this.socket.getInputStream();
         this.streamSalida = this.socket.getOutputStream();
 
-        System.out.println("Conectado con éxito a " + this.ip_servidor + ":" + getPuertoServidor());
+        System.out.println("activo con éxito a " + this.ip_servidor + ":" + getPuertoServidor());
         System.out.println("Puerto local asignado a este cliente: " + getPuertoLocal());
     }
 
@@ -110,13 +130,13 @@ public class Cliente implements Runnable {
 
 
     private void cerrarRecursos() {
-        conectado = false;
+        activo = false;
         try {
             if (!socket.isClosed()) {
                 socket.close();
             }
         } catch (Exception ignored) {}
-        System.out.println("Cliente " + this.id + " desconectado y recursos liberados.");
+        System.out.println("Cliente " + this.id + " desactivo y recursos liberados.");
     }
 }
 
