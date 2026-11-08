@@ -34,8 +34,8 @@ public class SesionCliente {
         out.flush();
     }
 
-    public InputStream getStreamEntrada () {
-        return socketTCP.InputStream();
+    public InputStream getStreamEntrada () throws IOException {
+        return socketTCP.getInputStream();
     }
 
     public void enviarPaqueteUDP(Paquete paquete, ByteBuffer bufferSalida, DatagramSocket socketUDP) throws IOException {
