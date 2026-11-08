@@ -22,10 +22,13 @@ public class Cliente implements Runnable {
     private int id_grupo;
     private int tam_grupo;
     private int iteraciones;
+    private int iteraciones_ini;
     private int respuestas;
+    private float latencia_total;
     private float[] coords = new float[2];
     
     private boolean activo;
+    private volatile boolean iniciarSimulacion;
     
     private final int puertoTCP_servidor;
     private final String ip_servidor;
@@ -50,6 +53,7 @@ public class Cliente implements Runnable {
     public Cliente () {
         puertoTCP_servidor = 5000;
         //puertoUDP_local = 7000;
+        latencia_total = 0.0f;
         ip_servidor = "127.0.0.1";
         // Inicializacion del socket UDP local
         try {
@@ -58,9 +62,6 @@ public class Cliente implements Runnable {
         } catch (Exception e) {}
         activo = true;
         respuestas = 0;
-    
-    activo = true;
-    respuestas = 0;
 
     }
 
@@ -166,6 +167,7 @@ public class Cliente implements Runnable {
                         this.tam_grupo = inicio.tam_grupo;
                         System.out.println("Simulacion iniciada. Tamanno de grupo confirmado: " + this.tam_grupo);
                         // Aqui se despierta o arranca la rutina de iteraciones UDP
+                        iniciarSimulacion = true;
                     }
 
                     case ACTUALIZACION_TAM_GRUPO -> {
@@ -198,7 +200,10 @@ public class Cliente implements Runnable {
         DatagramPacket paqueteEntrante = new DatagramPacket(bufferRecepcion, bufferRecepcion.length);
 
         try {
+            long tiempoInicio = System.nanoTime();
             while (activo && iteraciones != 0) {
+                if (!iniciarSimulacion) continue;
+                
                 if(respuestas == 0)
                     enviarPaqueteUDP(new PaqueteIteracion(this.id, this.coords[0], this.coords[1]));
                 
@@ -221,7 +226,7 @@ public class Cliente implements Runnable {
                         ack.LeerDe(bufferDecodificador);
                         // Registrar confirmación de entrega
                         respuestas++;
-                        if(respuestas >= tam_grupo) {
+                        if(respuestas >= tam_grupo - 1) {
                             respuestas = 0;
                             iteraciones--;
                             System.out.println("Cliente " + this.id + ": Recibidas respuestas, quedan: " + iteraciones + " iteraciones");
@@ -230,7 +235,14 @@ public class Cliente implements Runnable {
                     default -> {}
                 }
             }
+
+            long tiempoFin = System.nanoTime();
+
+            // Conversion a milisegundos para una lectura mas comoda
+            this.latencia_total = (float) (tiempoFin - tiempoInicio / 1000000000.0);
             System.out.println("Cliente " + this.id + ": Iteraciones terminadas");
+
+            enviarPaqueteTCP(new PaqueteLatencia(this.id, this.latencia_total/iteraciones_ini));
 
         } catch (IOException e) {
             if (activo) System.err.println("Error UDP: " + e.getMessage());
@@ -285,6 +297,7 @@ public class Cliente implements Runnable {
 
     public void setIteraciones(int iteraciones) {
         this.iteraciones = iteraciones;
+        this.iteraciones_ini = iteraciones;
     }
 
     public int getPuertoLocal() {

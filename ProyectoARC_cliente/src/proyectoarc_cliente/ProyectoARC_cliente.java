@@ -10,8 +10,6 @@ public class ProyectoARC_cliente {
             ManagerCliente manager = new ManagerCliente();
             System.out.println("Arrancando el ManagerCliente...");
             manager.run();
-
-            while(true);
         } catch (Exception e) {
             e.printStackTrace();
         }

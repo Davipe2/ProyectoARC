@@ -21,9 +21,10 @@ public class Servidor {
     private int i;
     private int v;
     private int tam_max_grupo = 10;
-    private int latencia_total;
+    private float latencia_total = 0.0f;
     private boolean activo;
     
+    private volatile boolean inicioSimulacion = false;
     private int totalConectados = 0;
     private SesionCliente[] sesiones;
 
@@ -42,7 +43,7 @@ public class Servidor {
     public Servidor(int _n, int _v, int _i){
         puertoTCP = 5000;
         puertoUDP = 7001;
-        sesiones = new SesionCliente[10];
+        sesiones = new SesionCliente[_n];
         
         try {
         this.socketUDP = new DatagramSocket(this.puertoUDP);
@@ -51,6 +52,7 @@ public class Servidor {
         activo = true;
         n= _n;
         v = _v;
+        tam_max_grupo = v;
         i = _i;    
     }
     
@@ -138,8 +140,6 @@ public class Servidor {
     public void bucleEscuchaTCP() {
         try {
 
-            int totalConectados = 0;
-
             while (activo) {
                 // -------------------------------------------------------------
                 // 1. REVISION DE NUEVAS CONEXIONES (Solicitudes de Acceso)
@@ -171,7 +171,7 @@ public class Servidor {
                                 PaqueteRespuestaAcceso respuesta = new PaqueteRespuestaAcceso(
                                     idAsignada,
                                     solicitud.id_grupo, 
-                                    v,
+                                    tam_max_grupo,
                                     puertoUDP,
                                     false
                                 );
@@ -183,6 +183,13 @@ public class Servidor {
                     } catch (IOException e) {
                         System.err.println("Error procesando nuevo cliente: " + e.getMessage());
                     }
+                } else if (!inicioSimulacion) {
+                    for (int i = 0; i < n; i++) {
+                        
+                        sesiones[i].enviarPaqueteTCP(new PaqueteInicioSimulacion(this.tam_max_grupo), bufferSalida);
+                    
+                    }
+                    inicioSimulacion = true;
                 }
 
                 // -------------------------------------------------------------
@@ -210,6 +217,9 @@ public class Servidor {
                                         PaqueteLatencia lat = new PaqueteLatencia();
                                         lat.LeerDe(bufferEntrada);
                                         System.out.println("Latencia de cliente " + lat.id_origen + ": " + lat.latencia);
+                                        latencia_total += lat.latencia;
+
+                                        System.out.println("Latencia total :" + latencia_total/totalConectados);
                                     }
                                     case CIERRE_SESION -> {
                                         //PaqueteCierreSesion cierre = new PaqueteCierreSesion();
@@ -246,6 +256,6 @@ public class Servidor {
     }
     
     public void setV(int _v){
-        v = _v;
+        tam_max_grupo = _v;
     }
 }
