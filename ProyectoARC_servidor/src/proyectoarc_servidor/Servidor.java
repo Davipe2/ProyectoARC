@@ -2,12 +2,14 @@ package proyectoarc_servidor;
 
 import paquetes.*;
 
-import java.net.ServerSocket;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.IOException;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
+
 
 public class Servidor {
     private int n;
@@ -19,7 +21,6 @@ public class Servidor {
     private SesionCliente[] sesiones;
 
     private final int puerto;
-    private boolean activo;
 
     // Buffers persistentes para operaciones del servidor
     private final byte[] arrayEntrada = new byte[1024];
@@ -35,29 +36,29 @@ public class Servidor {
         i = _i;    
     }
         
-    public void run() throws Exception {
+    public void run() throws IOException {
         conectarTCP();
         //conectarUDP();
     }
         
-    public void conectarTCP() throws Exception {
-        try {
-            serverSocket = new ServerSocket();
-            serverSocket.setReuseAddress(true);
-            serverSocket.bind(new InetSocketAddress(puerto));
-            System.out.println("Servidor TCP esperando clientes en puerto " + puerto);
+    public void conectarTCP() throws IOException {
+        serverSocket = new ServerSocket();
+        serverSocket.setReuseAddress(true);
+        serverSocket.bind(new InetSocketAddress(puerto));
+        System.out.println("Servidor TCP esperando clientes en puerto " + puerto);
 
-            int idContador = 0;
+        int idContador = 0;
 
-            // Bucle lineal: acepta a los clientes uno a uno sin crear hilos adicionales
-            while (idContador < n) {
+        // Bucle lineal: acepta a los clientes uno a uno sin crear hilos adicionales
+        while (idContador < n) {
+            try {
                 Socket socketCliente = serverSocket.accept();
                 socketCliente.setTcpNoDelay(true);
 
-                InputStream entrada = socketCliente.getInputStream();
+                InputStream streamEntrada = socketCliente.getInputStream();
 
                 // Leemos la solicitud de acceso obligatoria que envía el cliente al entrar
-                int bytesLeidos = entrada.read(arrayEntrada);
+                int bytesLeidos = streamEntrada.read(arrayEntrada);
                 if (bytesLeidos > 0) {
                     bufferEntrada.position(0);
                     bufferEntrada.limit(bytesLeidos);
@@ -103,9 +104,21 @@ public class Servidor {
                             throw new IllegalArgumentException("Tipo de paquete no reconocido");
                     }
                 }
+            } catch (IllegalArgumentException e) {
+                System.err.println("Error de protocolo con el cliente entrante: " + e.getMessage());
+                cerrarSocketSeguro(socketCliente);
+            } catch (IOException e) {
+                System.err.println("Error de comunicacion con un cliente: " + e.getMessage());
+                cerrarSocketSeguro(socketCliente);
             }
-        } catch (Exception e) {
-            System.err.println("El servidor no se pudo conectar");
+        }
+    }
+
+    private void cerrarSocketSeguro(Socket s) {
+        if (s != null && !s.isClosed()) {
+            try {
+                s.close();
+            } catch (IOException ignored) {}
         }
     }
 }

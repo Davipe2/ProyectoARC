@@ -9,7 +9,7 @@ public class ProyectoARC_servidor {
         try {
             servidor.run();
         } catch (Exception e) {
-            System.err.println("No pudo conectarse el servidor");
+            System.err.println("Error en la conexion del servidor");
         }
     }
     

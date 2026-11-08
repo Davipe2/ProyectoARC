@@ -4,6 +4,7 @@ import paquetes.*;
 
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.IOException;
 import java.net.Socket;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
@@ -11,10 +12,14 @@ import java.nio.ByteBuffer;
 
 public class SesionCliente {
     public final Socket socketTCP;
+    public final InputStream streamEntrada;
+    public final OutputStream streamSalida;
     //public final int puertoUdpCliente;
 
-    public SesionCliente(Socket socketTCP) {
+    public SesionCliente(Socket socketTCP) throws IOException {
         this.socketTCP = socketTCP;
+        this.streamEntrada = socketTCP.getInputStream();
+        this.streamSalida = socketTCP.getOutputStream();
     }
 
     public InputStream getStreamEntrada() throws Exception {
