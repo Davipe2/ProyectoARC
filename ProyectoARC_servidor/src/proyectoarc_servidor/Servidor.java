@@ -10,18 +10,29 @@ import java.net.Socket;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 
+// Imports para UDP
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+
 
 public class Servidor {
     private int n;
     private int i;
     private int v;
+    private int tam_max_grupo = 10;
     private int latencia_total;
     private boolean activo;
-
-    private ServerSocket serverSocket;
+    
+    private int totalConectados = 0;
     private SesionCliente[] sesiones;
 
-    private final int puerto;
+    private final int puertoTCP;
+    private final int puertoUDP;
+
+    private ServerSocket serverSocket;
+    private DatagramSocket socketUDP;
+    private final ByteBuffer bufferUDPSalida = ByteBuffer.allocate(1024);
 
     // Buffers persistentes para operaciones del servidor
     private final byte[] arrayEntrada = new byte[1024];
@@ -29,8 +40,14 @@ public class Servidor {
     private final ByteBuffer bufferSalida = ByteBuffer.allocate(1024);
     
     public Servidor(int _n, int _v, int _i){
-        puerto = 5000;
+        puertoTCP = 5001;
+        puertoUDP = 7001;
         sesiones = new SesionCliente[10];
+        
+        try {
+        this.socketUDP = new DatagramSocket(this.puertoUDP);
+        } catch (Exception e) {}
+
         activo = true;
         n= _n;
         v = _v;
@@ -38,78 +55,177 @@ public class Servidor {
     }
         
     public void run() throws IOException {
-        conectarTCP();
-        //conectarUDP();
+        try {
+            // Establecer conexion TCP
+            conectarTCP();
+
+            // Bucle UDP de escucha
+            Thread hiloUDP = new Thread(this::bucleEscuchaUDP, "Hilo-UDP-Servidor");
+            hiloUDP.start();
+
+            // Bucle TCP de escucha
+            bucleEscuchaTCP();
+
+        } catch (IOException e) {
+            if (activo) {
+                System.err.println("Error de red en servidor: " + e.getMessage());
+            }
+        } 
     }
-        
+    
+    public void bucleEscuchaUDP() {
+        byte[] bufferRecepcion = new byte[1024];
+        ByteBuffer bufferDecodificador = ByteBuffer.wrap(bufferRecepcion);
+        DatagramPacket paqueteEntrante = new DatagramPacket(bufferRecepcion, bufferRecepcion.length);
+
+        try {
+            while (activo) {
+                // receive() bloquea este hilo sin afectar al hilo TCP
+                socketUDP.receive(paqueteEntrante);
+
+                bufferDecodificador.position(0);
+                bufferDecodificador.limit(paqueteEntrante.getLength());
+
+                TipoPaquete tipo = TipoPaquete.desdeId(bufferDecodificador.get());
+                switch (tipo) {
+                    case ITERACION -> {
+                        PaqueteIteracion iter = new PaqueteIteracion();
+                        iter.LeerDe(bufferDecodificador);
+                        // Reenvio de las iteraciones
+                        int inicio = (iter.id_origen % tam_max_grupo) * tam_max_grupo;
+
+                        for (int i = inicio; i < inicio + tam_max_grupo; i++) {
+                            if(i != iter.id_origen && sesiones[i] != null)
+                                sesiones[i].enviarPaqueteUDP(iter, bufferUDPSalida, socketUDP);
+                        }
+                    }
+                    case RESPUESTA_ITERACION -> {
+                        PaqueteRespuestaIteracion ack = new PaqueteRespuestaIteracion();
+                        ack.LeerDe(bufferDecodificador);
+                        // Reenvio de ack
+                        sesiones[ack.id_destino].enviarPaqueteUDP(ack, bufferUDPSalida, socketUDP);
+                    }
+                    default -> {}
+                }
+            }
+        } catch (IOException e) {
+            if (activo) System.err.println("Error UDP: " + e.getMessage());
+        }
+    }
+    
     public void conectarTCP() throws IOException {
         serverSocket = new ServerSocket();
         serverSocket.setReuseAddress(true);
-        serverSocket.bind(new InetSocketAddress(puerto));
-        System.out.println("Servidor TCP esperando clientes en puerto " + puerto);
+        serverSocket.bind(new InetSocketAddress(puertoTCP));
+        System.out.println("Servidor TCP esperando clientes en puerto " + puertoTCP);
+    }
 
-        int idContador = 0;
+    public void bucleEscuchaTCP() {
+        try {
+            serverSocket = new ServerSocket();
+            serverSocket.setReuseAddress(true);
+            serverSocket.bind(new InetSocketAddress(puertoTCP));
+            // Timeout corto para que accept() no congele el hilo si nadie se conecta
+            serverSocket.setSoTimeout(20); 
 
-        // Bucle lineal: acepta a los clientes uno a uno sin crear hilos adicionales
-        while (idContador < n) {
-            try {
-                Socket socketCliente = serverSocket.accept();
-                socketCliente.setTcpNoDelay(true);
+            System.out.println("Servidor TCP listo y escuchando en el puerto " + puertoTCP);
 
-                InputStream streamEntrada = socketCliente.getInputStream();
+            int totalConectados = 0;
 
-                // Leemos la solicitud de acceso obligatoria que envía el cliente al entrar
-                int bytesLeidos = streamEntrada.read(arrayEntrada);
-                if (bytesLeidos > 0) {
-                    bufferEntrada.position(0);
-                    bufferEntrada.limit(bytesLeidos);
+            while (activo) {
+                // -------------------------------------------------------------
+                // 1. REVISION DE NUEVAS CONEXIONES (Solicitudes de Acceso)
+                // -------------------------------------------------------------
+                if (totalConectados < n) {
+                    try {
+                        Socket nuevoSocket = serverSocket.accept();
+                        nuevoSocket.setTcpNoDelay(true);
 
-                    TipoPaquete tipoPaquete = TipoPaquete.desdeId(bufferEntrada.get());
+                        InputStream in = nuevoSocket.getInputStream();
+                        int bytes = in.read(arrayEntrada);
 
-                    switch (tipoPaquete) {
-                        case SOLICITUD_ACCESO -> {
-                            PaqueteSolicitudAcceso solicitud = new PaqueteSolicitudAcceso();
-                            solicitud.LeerDe(bufferEntrada);
+                        if (bytes > 0) {
+                            bufferEntrada.position(0);
+                            bufferEntrada.limit(bytes);
 
-                            int idAsignada = idContador++;
-                            sesiones[idAsignada] = new SesionCliente(socketCliente);
+                            TipoPaquete tipo = TipoPaquete.desdeId(bufferEntrada.get());
+                            if (tipo == TipoPaquete.SOLICITUD_ACCESO) {
+                                PaqueteSolicitudAcceso solicitud = new PaqueteSolicitudAcceso();
+                                solicitud.LeerDe(bufferEntrada);
 
-                            System.out.println("Registrado cliente " + idAsignada + " (Grupo " + 0 + ")");
+                                int idAsignada = totalConectados++;
+                                SesionCliente sesion = new SesionCliente(nuevoSocket, solicitud.puerto_udp_cliente);
+                                sesiones[idAsignada] = sesion;
 
-                            // Respondemos inmediatamente confirmando el acceso
-                            PaqueteRespuestaAcceso respuesta = new PaqueteRespuestaAcceso(
-                                idAsignada,
-                                0,
-                                10, // tam_grupo
-                                7000,                   // puerto_udp_servidor
-                                false                   // No iniciar todavía hasta que estén todos
-                            );
-                            sesiones[idAsignada].enviar(respuesta, bufferSalida);
+                                System.out.println("Registrado cliente ID " + idAsignada);
+
+                                // Responde inmediatamente con la confirmación de acceso
+                                PaqueteRespuestaAcceso respuesta = new PaqueteRespuestaAcceso(
+                                    idAsignada,
+                                    solicitud.id_grupo, 
+                                    v,
+                                    7000,
+                                    false
+                                );
+                                sesion.enviarPaqueteTCP(respuesta, bufferSalida);
+                            } else {
+                                nuevoSocket.close();
+                            }
                         }
-                            
-                        case RESPUESTA_ACCESO -> {;}
-                        
-                        case INICIO_SIMULACION -> {;}
-                            
-                        case CIERRE_SESION -> {;}
-
-                        case ITERACION -> {;}
-
-                        case RESPUESTA_ITERACION -> {;}
-
-                        case LATENCIA -> {;}
-
-                        case ACTUALIZACION_TAM_GRUPO -> {;}
-
-                        default ->
-                            throw new IllegalArgumentException("Tipo de paquete no reconocido");
+                    } catch (IOException e) {
+                        System.err.println("Error procesando nuevo cliente: " + e.getMessage());
                     }
                 }
-            } catch (IllegalArgumentException e) {
-                System.err.println("Error de protocolo con el cliente entrante: " + e.getMessage());
-            } catch (IOException e) {
-                System.err.println("Error de comunicacion con un cliente: " + e.getMessage());  
+
+                // -------------------------------------------------------------
+                // 2. REVISION DE PAQUETES DE CLIENTES YA CONECTADOS
+                // -------------------------------------------------------------
+                for (int id = 0; id < totalConectados; id++) {
+                    SesionCliente sesion = sesiones[id];
+                    if (sesion == null || sesion.socketTCP.isClosed()) continue;
+
+                    try {
+                        if (sesion.getStreamEntrada().available() > 0) {
+                            int leidos = sesion.getStreamEntrada().read(arrayEntrada);
+                            if (leidos == -1) {
+                                //sesion.cerrar();
+                                continue;
+                            }
+
+                            bufferEntrada.position(0);
+                            bufferEntrada.limit(leidos);
+
+                            while (bufferEntrada.hasRemaining()) {
+                                TipoPaquete tipo = TipoPaquete.desdeId(bufferEntrada.get());
+                                switch (tipo) {
+                                    case LATENCIA -> {
+                                        PaqueteLatencia lat = new PaqueteLatencia();
+                                        lat.LeerDe(bufferEntrada);
+                                        System.out.println("Latencia de cliente " + lat.id_origen + ": " + lat.latencia);
+                                    }
+                                    case CIERRE_SESION -> {
+                                        //PaqueteCierreSesion cierre = new PaqueteCierreSesion();
+                                        //cierre.LeerDe(bufferEntrada);
+                                        //System.out.println("Cliente " + cierre.id + " solicito desconexión");
+                                        //sesion.cerrar();
+                                    }
+                                    default -> bufferEntrada.position(bufferEntrada.limit());
+                                }
+                            }
+                        }
+                    } catch (IOException e) {
+                        //sesion.cerrar();
+                    }
+                }
+
+                // Pequeña pausa de cortesía para no saturar la CPU cuando la red está inactiva
+                try {
+                    Thread.sleep(5);
+                } catch (InterruptedException ignored) {}
             }
+
+        } catch (IOException e) {
+            System.err.println("Fallo al inicializar serverSocket: " + e.getMessage());
         }
     }
 

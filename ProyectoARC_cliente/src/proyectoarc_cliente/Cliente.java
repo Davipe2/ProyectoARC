@@ -50,7 +50,7 @@ public class Cliente implements Runnable {
         puertoTCP_servidor = 5000;
         puertoUDP_local = 7000;
         ip_servidor = "127.0.0.1";
-        // Inicialización del socket UDP local
+        // Inicializacion del socket UDP local
         try {
         this.socketUDP = new DatagramSocket(this.puertoUDP_local);
         } catch (Exception e) {}
@@ -184,7 +184,7 @@ public class Cliente implements Runnable {
         }
     }
     
-    // Bucle exclusivo para trafico rapido de simulacion entre clientes/servidor
+    // Bucle exclusivo para trafico UDP de simulacion entre clientes/servidor
     private void bucleEscuchaUDP() {
         byte[] bufferRecepcion = new byte[1024];
         ByteBuffer bufferDecodificador = ByteBuffer.wrap(bufferRecepcion);
