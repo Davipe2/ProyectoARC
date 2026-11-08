@@ -1,43 +1,43 @@
 
 package proyectoarc_cliente;
-/*
+
+import java.net.InetSocketAddress;
 import java.net.Socket;
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.IOException;
+import java.util.Scanner;
+
 
 
 public class ManagerCliente {
 
-    public static void crearClientes(int n, int v, int i){
+    
+
+    
+    public ManagerCliente(){};
+
+
+    public static void crearClientes(int n){
         for(int j = 0; j < n; j++) {
-            Thread hilo = new Thread(new Cliente(v,i));
+            Thread hilo = new Thread(new Cliente());
             hilo.start();
         }
     }
     
-    public ManagerCliente(){
-        
-    };
-    
-    public static void run(){
-        int puerto = 5000;
-        String host = "127.0.0.1";
-        try (Socket socketInicial = new Socket(host, puerto);
-        DataOutputStream salida = new DataOutputStream(socketInicial.getOutputStream());
-        DataInputStream entrada = new DataInputStream(socketInicial.getInputStream())   
-        ){
-            
-            salida.writeUTF("Manager se ha conectado con el servidor.");
-            int n = entrada.readInt();
-            int v = entrada.readInt();
-            int i = entrada.readInt();
-            System.out.println(entrada.readUTF());
-            crearClientes(n,v,i);
+    public void run() {
+        int numeroClientes = solicitarNumeroClientes();
+        crearClientes(numeroClientes);
+    }
+    public int solicitarNumeroClientes(){
+        try(Scanner scanner = new Scanner(System.in)) {
+            System.out.print("Ingrese el numero de clientes a crear: ");
+            int numeroClientes = scanner.nextInt();
+            return numeroClientes;
+        } catch (Exception e) {
+            System.err.println("Error al leer el numero de clientes: " + e.getMessage());
+            return 0; // Retorna 0 en caso de error
         }
-        catch(Exception e){
-            System.out.println("Ha ocurrido un error con el manager");
-        }                
     }
 }
 
-*/

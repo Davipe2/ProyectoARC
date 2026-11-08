@@ -7,13 +7,11 @@ public class ProyectoARC_cliente {
         //ManagerCliente.run();
         try {
             // 1. Instanciar la clase gestora o cliente que implementa Runnable
-            Cliente c = new Cliente();
+            ManagerCliente manager = new ManagerCliente();
+            System.out.println("Arrancando el ManagerCliente...");
+            manager.run();
 
-            // 2. Envolver el Runnable en un Thread y arrancarlo
-            Thread hiloEscucha = new Thread(c);
-            hiloEscucha.start();
-
-            System.out.println("Hilo de recepción arrancado y escuchando paquetes...");
+            
             
             while(true);
         } catch (Exception e) {
