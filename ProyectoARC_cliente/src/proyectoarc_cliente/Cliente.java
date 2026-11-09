@@ -248,8 +248,8 @@ public class Cliente implements Runnable {
             }
 
             long tiempoFin = System.nanoTime();
-            System.out.println("Tiempo ini: " + tiempoInicio + " Tiempo fin: " + tiempoFin);
-            // Conversion a milisegundos para una lectura mas comoda
+            
+            // Conversion a milisegundos 
             this.latencia_total = (tiempoFin - tiempoInicio) / 1000000.0f;
             System.out.println("Cliente " + this.id + ": Iteraciones terminadas");
 
