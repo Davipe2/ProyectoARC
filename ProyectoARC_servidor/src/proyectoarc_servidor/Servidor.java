@@ -10,6 +10,9 @@ import java.net.Socket;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 
+import java.util.BitSet;
+import java.util.ArrayList;
+
 // Imports para UDP
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -25,8 +28,9 @@ public class Servidor {
     private boolean activo;
     
     private volatile boolean inicioSimulacion = false;
-    private int totalConectados = 0;
-    private SesionCliente[] sesiones;
+    private int total_conectados = 0;
+    private ArrayList<SesionCliente> sesiones;
+    BitSet ocupacion;
 
     private final int puertoTCP;
     private final int puertoUDP;
@@ -43,7 +47,8 @@ public class Servidor {
     public Servidor(int _n, int _v, int _i){
         puertoTCP = 5000;
         puertoUDP = 7001;
-        sesiones = new SesionCliente[_n];
+        sesiones = new ArrayList<SesionCliente>();
+        ocupacion = new BitSet();
         
         try {
         this.socketUDP = new DatagramSocket(this.puertoUDP);
@@ -56,10 +61,11 @@ public class Servidor {
         i = _i;    
     }
     
+    /*
     public Servidor(){
         puertoTCP = 5000;
         puertoUDP = 7001;
-        sesiones = new SesionCliente[10];
+        sesiones = new ArrayList<SesionCliente>();
         
         try {
         this.socketUDP = new DatagramSocket(this.puertoUDP);
@@ -67,7 +73,7 @@ public class Servidor {
         
         activo = true;   
     }
-        
+    */
     public void run() throws IOException {
         try {
             // Establecer conexion TCP
@@ -102,6 +108,7 @@ public class Servidor {
         try {
             while (activo) {
                 // receive() bloquea este hilo sin afectar al hilo TCP
+                // El receive lo quita del socket?
                 socketUDP.receive(paqueteEntrante);
                 
                 bufferDecodificador.position(0);
@@ -116,15 +123,15 @@ public class Servidor {
                         
                         System.out.println("Recibido de: " + iter.id_origen + " enviando a su grupo");
                         for (int i = inicio; i < inicio + tam_max_grupo; i++) {
-                            if(i != iter.id_origen && sesiones[i] != null)
-                                sesiones[i].enviarPaqueteUDP(iter, bufferUDPSalida, socketUDP);
+                            if(i != iter.id_origen && ocupacion.get(i))
+                                sesiones.get(i).enviarPaqueteUDP(iter, bufferUDPSalida, socketUDP);
                         }
                     }
                     case RESPUESTA_ITERACION -> {
                         PaqueteRespuestaIteracion ack = new PaqueteRespuestaIteracion();
                         ack.LeerDe(bufferDecodificador);
                         // Reenvio de ack
-                        sesiones[ack.id_destino].enviarPaqueteUDP(ack, bufferUDPSalida, socketUDP);
+                        sesiones.get(ack.id_destino).enviarPaqueteUDP(ack, bufferUDPSalida, socketUDP);
                     }
                     default -> {}
                 }
@@ -159,9 +166,10 @@ public class Servidor {
                         PaqueteSolicitudAcceso solicitud = new PaqueteSolicitudAcceso();
                         solicitud.LeerDe(bufferEntrada);
 
-                        int idAsignada = totalConectados++;
+                        int idAsignada = total_conectados++;
                         SesionCliente sesion = new SesionCliente(nuevoSocket, solicitud.puerto_udp_cliente);
-                        sesiones[idAsignada] = sesion;
+                        sesiones.add(sesion);
+                        ocupacion.set(idAsignada);
 
                         System.out.println("Registrado cliente ID " + idAsignada);
 
@@ -182,9 +190,9 @@ public class Servidor {
                 System.err.println("Error procesando nuevo cliente: " + e.getMessage());
             }
             try {
-                if (!inicioSimulacion && totalConectados >= n) {
+                if (!inicioSimulacion && total_conectados >= n) {
                     for (int i = 0; i < n; i++) 
-                        sesiones[i].enviarPaqueteTCP(new PaqueteInicioSimulacion(this.tam_max_grupo), bufferSalida);
+                        sesiones.get(i).enviarPaqueteTCP(new PaqueteInicioSimulacion(this.tam_max_grupo), bufferSalida);
                     inicioSimulacion = true;
                 }
             } catch (IOException e) {
@@ -201,8 +209,8 @@ public class Servidor {
                 // -------------------------------------------------------------
                 // 2. REVISION DE PAQUETES DE CLIENTES YA CONECTADOS
                 // -------------------------------------------------------------
-                for (int id = 0; id < totalConectados; id++) {
-                    SesionCliente sesion = sesiones[id];
+                for (int id = 0; id < total_conectados; id++) {
+                    SesionCliente sesion = sesiones.get(i);
                     if (sesion == null || sesion.socketTCP.isClosed()) continue;
 
                     try {
@@ -225,7 +233,7 @@ public class Servidor {
                                         System.out.println("Latencia de cliente " + lat.id_origen + ": " + lat.latencia);
                                         latencia_total += lat.latencia;
 
-                                        System.out.println("Latencia total :" + latencia_total/totalConectados);
+                                        System.out.println("Latencia total :" + latencia_total/total_conectados);
                                     }
                                     case CIERRE_SESION -> {
                                         //PaqueteCierreSesion cierre = new PaqueteCierreSesion();
