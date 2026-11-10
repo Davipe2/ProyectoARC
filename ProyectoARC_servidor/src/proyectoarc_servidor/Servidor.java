@@ -80,6 +80,10 @@ public class Servidor {
             Thread hiloUDP = new Thread(this::bucleEscuchaUDP, "Hilo-UDP-Servidor");
             hiloUDP.start();
 
+            // Bucle de registros de nuevos clientes
+            Thread hiloRegistros = new Thread(this::bucleEscuchaRegistros, "Hilo-Registros-Servidor");
+            hiloRegistros.start();
+            
             // Bucle TCP de escucha
             bucleEscuchaTCP();
 
@@ -133,65 +137,67 @@ public class Servidor {
     public void conectarTCP() throws IOException {
         serverSocket = new ServerSocket();
         serverSocket.setReuseAddress(true);
-        serverSocket.bind(new InetSocketAddress(puertoTCP));
+        serverSocket.bind(new InetSocketAddress(puertoTCP), 1000);
         System.out.println("Servidor TCP esperando clientes en puerto " + puertoTCP);
     }
 
+    public void bucleEscuchaRegistros() {
+        while (activo) {
+            try {
+                Socket nuevoSocket = serverSocket.accept();
+                nuevoSocket.setTcpNoDelay(true);
+
+                InputStream in = nuevoSocket.getInputStream();
+                int bytes = in.read(arrayEntrada);
+
+                if (bytes > 0) {
+                    bufferEntrada.position(0);
+                    bufferEntrada.limit(bytes);
+
+                    TipoPaquete tipo = TipoPaquete.desdeId(bufferEntrada.get());
+                    if (tipo == TipoPaquete.SOLICITUD_ACCESO) {
+                        PaqueteSolicitudAcceso solicitud = new PaqueteSolicitudAcceso();
+                        solicitud.LeerDe(bufferEntrada);
+
+                        int idAsignada = totalConectados++;
+                        SesionCliente sesion = new SesionCliente(nuevoSocket, solicitud.puerto_udp_cliente);
+                        sesiones[idAsignada] = sesion;
+
+                        System.out.println("Registrado cliente ID " + idAsignada);
+
+                        // Responde inmediatamente con la confirmación de acceso
+                        PaqueteRespuestaAcceso respuesta = new PaqueteRespuestaAcceso(
+                            idAsignada,
+                            solicitud.id_grupo, 
+                            tam_max_grupo,
+                            puertoUDP,
+                            false
+                        );
+                        sesion.enviarPaqueteTCP(respuesta, bufferSalida);
+                    } else {
+                        nuevoSocket.close();
+                    }
+                }
+            } catch (IOException e) {
+                System.err.println("Error procesando nuevo cliente: " + e.getMessage());
+            }
+            try {
+                if (!inicioSimulacion && totalConectados >= n) {
+                    for (int i = 0; i < n; i++) 
+                        sesiones[i].enviarPaqueteTCP(new PaqueteInicioSimulacion(this.tam_max_grupo), bufferSalida);
+                    inicioSimulacion = true;
+                }
+            } catch (IOException e) {
+                System.err.println("Error al iniciar la simulacion: " + e.getMessage());
+            }
+            
+        }
+    }
     public void bucleEscuchaTCP() {
         try {
 
             while (activo) {
-                // -------------------------------------------------------------
-                // 1. REVISION DE NUEVAS CONEXIONES (Solicitudes de Acceso)
-                // -------------------------------------------------------------
-                if (totalConectados < n) {
-                    try {
-                        Socket nuevoSocket = serverSocket.accept();
-                        nuevoSocket.setTcpNoDelay(true);
-
-                        InputStream in = nuevoSocket.getInputStream();
-                        int bytes = in.read(arrayEntrada);
-
-                        if (bytes > 0) {
-                            bufferEntrada.position(0);
-                            bufferEntrada.limit(bytes);
-
-                            TipoPaquete tipo = TipoPaquete.desdeId(bufferEntrada.get());
-                            if (tipo == TipoPaquete.SOLICITUD_ACCESO) {
-                                PaqueteSolicitudAcceso solicitud = new PaqueteSolicitudAcceso();
-                                solicitud.LeerDe(bufferEntrada);
-
-                                int idAsignada = totalConectados++;
-                                SesionCliente sesion = new SesionCliente(nuevoSocket, solicitud.puerto_udp_cliente);
-                                sesiones[idAsignada] = sesion;
-
-                                System.out.println("Registrado cliente ID " + idAsignada);
-
-                                // Responde inmediatamente con la confirmación de acceso
-                                PaqueteRespuestaAcceso respuesta = new PaqueteRespuestaAcceso(
-                                    idAsignada,
-                                    solicitud.id_grupo, 
-                                    tam_max_grupo,
-                                    puertoUDP,
-                                    false
-                                );
-                                sesion.enviarPaqueteTCP(respuesta, bufferSalida);
-                            } else {
-                                nuevoSocket.close();
-                            }
-                        }
-                    } catch (IOException e) {
-                        System.err.println("Error procesando nuevo cliente: " + e.getMessage());
-                    }
-                } else if (!inicioSimulacion) {
-                    for (int i = 0; i < n; i++) {
-                        
-                        sesiones[i].enviarPaqueteTCP(new PaqueteInicioSimulacion(this.tam_max_grupo), bufferSalida);
-                    
-                    }
-                    inicioSimulacion = true;
-                }
-
+                
                 // -------------------------------------------------------------
                 // 2. REVISION DE PAQUETES DE CLIENTES YA CONECTADOS
                 // -------------------------------------------------------------
