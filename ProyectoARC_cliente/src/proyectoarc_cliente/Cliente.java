@@ -116,7 +116,7 @@ public class Cliente implements Runnable {
 
     private boolean solicitarID() throws IOException {
         // Enviamos nuestra solicitud inicial (grupo 0 para nueva asignacion)
-        enviarPaqueteTCP(new PaqueteSolicitudAcceso(0, this.puertoUDP_local));
+        enviarPaqueteTCP(new PaqueteSolicitudAcceso(0, this.puertoUDP_local, false));
 
         // Lectura bloqueante acotada a la respuesta directa del servidor
         int bytesLeidos = streamEntrada.read(arrayTCPEntrada);
@@ -200,7 +200,7 @@ public class Cliente implements Runnable {
         DatagramPacket paqueteEntrante = new DatagramPacket(bufferRecepcion, bufferRecepcion.length);
         boolean enviado = false;
         boolean tiempo = false;
-        long tiempoInicio = System.nanoTime();
+        long latencia_inicio = 0;
         try {
             
             while (activo) {
@@ -212,7 +212,7 @@ public class Cliente implements Runnable {
                     enviarPaqueteUDP(new PaqueteIteracion(this.id, this.coords[0], this.coords[1]));
                     enviado = true;
                     if (!tiempo) {
-                        tiempoInicio = System.nanoTime();
+                        latencia_inicio = System.nanoTime();
                         tiempo = true;
                     }
                 }
@@ -247,10 +247,8 @@ public class Cliente implements Runnable {
                 if(iteraciones == 0) break;
             }
 
-            long tiempoFin = System.nanoTime();
-            
             // Conversion a milisegundos 
-            this.latencia_total = (tiempoFin - tiempoInicio) / 1000000.0f;
+            this.latencia_total = (System.nanoTime() - latencia_inicio) / 1000000.0f;
             System.out.println("Cliente " + this.id + ": Iteraciones terminadas");
 
             enviarPaqueteTCP(new PaqueteLatencia(this.id, this.latencia_total/iteraciones_ini));

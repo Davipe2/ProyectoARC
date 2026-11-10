@@ -21,7 +21,6 @@ import java.net.InetAddress;
 
 public class Servidor {
     private int n;
-    private int i;
     private int v;
     private int tam_max_grupo = 10;
     private float latencia_total = 0.0f;
@@ -29,8 +28,8 @@ public class Servidor {
     
     private volatile boolean inicioSimulacion = false;
     private int total_conectados = 0;
-    private ArrayList<SesionCliente> sesiones;
-    BitSet ocupacion;
+    private ArrayList<SesionCliente> sesiones = new ArrayList<SesionCliente>();
+    BitSet ocupacion = new BitSet();
 
     private final int puertoTCP;
     private final int puertoUDP;
@@ -47,8 +46,6 @@ public class Servidor {
     public Servidor(int _n, int _v, int _i){
         puertoTCP = 5000;
         puertoUDP = 7001;
-        sesiones = new ArrayList<SesionCliente>();
-        ocupacion = new BitSet();
         
         try {
         this.socketUDP = new DatagramSocket(this.puertoUDP);
@@ -57,8 +54,7 @@ public class Servidor {
         activo = true;
         n= _n;
         v = _v;
-        tam_max_grupo = v;
-        i = _i;    
+        tam_max_grupo = _v;
     }
     
     /*
@@ -179,7 +175,7 @@ public class Servidor {
                             solicitud.id_grupo, 
                             tam_max_grupo,
                             puertoUDP,
-                            false
+                            solicitud.iniciar_al_conectar
                         );
                         sesion.enviarPaqueteTCP(respuesta, bufferSalida);
                     } else {
@@ -210,7 +206,7 @@ public class Servidor {
                 // 2. REVISION DE PAQUETES DE CLIENTES YA CONECTADOS
                 // -------------------------------------------------------------
                 for (int id = 0; id < total_conectados; id++) {
-                    SesionCliente sesion = sesiones.get(i);
+                    SesionCliente sesion = sesiones.get(id);
                     if (sesion == null || sesion.socketTCP.isClosed()) continue;
 
                     try {
