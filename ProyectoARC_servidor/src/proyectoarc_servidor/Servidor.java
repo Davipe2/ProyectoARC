@@ -27,7 +27,6 @@ public class Servidor {
     private boolean activo;
     
     private volatile boolean inicioSimulacion = false;
-    private int total_conectados = 0;
     private ArrayList<SesionCliente> sesiones = new ArrayList<SesionCliente>();
     BitSet ocupacion = new BitSet();
 
@@ -43,7 +42,7 @@ public class Servidor {
     private final ByteBuffer bufferEntrada = ByteBuffer.wrap(arrayEntrada);
     private final ByteBuffer bufferSalida = ByteBuffer.allocate(1024);
     
-    public Servidor(int _n, int _v, int _i){
+    public Servidor(int _n, int _v){
         puertoTCP = 5000;
         puertoUDP = 7001;
         
@@ -162,9 +161,12 @@ public class Servidor {
                         PaqueteSolicitudAcceso solicitud = new PaqueteSolicitudAcceso();
                         solicitud.LeerDe(bufferEntrada);
 
-                        int idAsignada = total_conectados++;
+                        int idAsignada = ocupacion.nextClearBit(solicitud.id_grupo * tam_max_grupo);
                         SesionCliente sesion = new SesionCliente(nuevoSocket, solicitud.puerto_udp_cliente);
+                        for(int i = sesiones.size(); i < idAsignada; i++)
+                            sesiones.add(null);
                         sesiones.add(sesion);
+                        
                         ocupacion.set(idAsignada);
 
                         System.out.println("Registrado cliente ID " + idAsignada);
@@ -186,7 +188,7 @@ public class Servidor {
                 System.err.println("Error procesando nuevo cliente: " + e.getMessage());
             }
             try {
-                if (!inicioSimulacion && total_conectados >= n) {
+                if (!inicioSimulacion && ocupacion.cardinality() >= n) {
                     for (int i = 0; i < n; i++) 
                         sesiones.get(i).enviarPaqueteTCP(new PaqueteInicioSimulacion(this.tam_max_grupo), bufferSalida);
                     inicioSimulacion = true;
@@ -205,10 +207,9 @@ public class Servidor {
                 // -------------------------------------------------------------
                 // 2. REVISION DE PAQUETES DE CLIENTES YA CONECTADOS
                 // -------------------------------------------------------------
-                for (int id = 0; id < total_conectados; id++) {
+                for (int id = 0; id < ocupacion.cardinality(); id++) {
                     SesionCliente sesion = sesiones.get(id);
-                    if (sesion == null || sesion.socketTCP.isClosed()) continue;
-
+                    if (!ocupacion.get(id) || sesion.socketTCP.isClosed()) continue;
                     try {
                         if (sesion.getStreamEntrada().available() > 0) {
                             int leidos = sesion.getStreamEntrada().read(arrayEntrada);
@@ -229,7 +230,7 @@ public class Servidor {
                                         System.out.println("Latencia de cliente " + lat.id_origen + ": " + lat.latencia);
                                         latencia_total += lat.latencia;
 
-                                        System.out.println("Latencia total :" + latencia_total/total_conectados);
+                                        System.out.println("Latencia total :" + latencia_total/ocupacion.cardinality());
                                     }
                                     case CIERRE_SESION -> {
                                         //PaqueteCierreSesion cierre = new PaqueteCierreSesion();
