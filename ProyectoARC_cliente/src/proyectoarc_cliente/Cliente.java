@@ -205,8 +205,10 @@ public class Cliente implements Runnable {
             
             while (activo) {
                 
-                if (!iniciarSimulacion) 
-                    continue;
+                if (!iniciarSimulacion) {
+                try { Thread.sleep(10); } catch (InterruptedException ignored) {}
+                continue;
+                }
                 
                 if(!enviado && iteraciones != 0) {
                     enviarPaqueteUDP(new PaqueteIteracion(this.id, this.coords[0], this.coords[1]));
