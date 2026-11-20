@@ -10,6 +10,7 @@ import java.nio.ByteBuffer;
 
 // Imports para TCP
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.net.InetSocketAddress;
 
 // Imports para UDP
@@ -202,7 +203,7 @@ public class Cliente implements Runnable {
         boolean tiempo = false;
         long latencia_inicio = 0;
         try {
-            
+            socketUDP.setSoTimeout(200);
             while (activo) {
                 
                 if (!iniciarSimulacion) {
@@ -219,32 +220,42 @@ public class Cliente implements Runnable {
                     }
                 }
                 // receive() bloquea este hilo sin afectar al hilo TCP
-                socketUDP.receive(paqueteEntrante);
+                try{
+                    socketUDP.receive(paqueteEntrante);
 
-                bufferDecodificador.position(0);
-                bufferDecodificador.limit(paqueteEntrante.getLength());
+                    bufferDecodificador.position(0);
+                    bufferDecodificador.limit(paqueteEntrante.getLength());
 
-                TipoPaquete tipo = TipoPaquete.desdeId(bufferDecodificador.get());
-                switch (tipo) {
-                    case ITERACION -> {
-                        PaqueteIteracion iter = new PaqueteIteracion();
-                        iter.LeerDe(bufferDecodificador);
-                        // Procesar coordenadas del vecino y enviar ACK de vuelta si procede
-                        enviarPaqueteUDP(new PaqueteRespuestaIteracion(iter.id_origen));
-                    }
-                    case RESPUESTA_ITERACION -> {
-                        PaqueteRespuestaIteracion ack = new PaqueteRespuestaIteracion();
-                        ack.LeerDe(bufferDecodificador);
-                        // Registrar confirmación de entrega
-                        respuestas++;
-                        if(respuestas >= tam_grupo - 1) {
-                            enviado = false;
-                            respuestas = 0;
-                            iteraciones--;
-                            System.out.println("Cliente " + this.id + ": Recibidas respuestas, quedan: " + iteraciones + " iteraciones");
+                    TipoPaquete tipo = TipoPaquete.desdeId(bufferDecodificador.get());
+                    switch (tipo) {
+                        case ITERACION -> {
+                            PaqueteIteracion iter = new PaqueteIteracion();
+                            iter.LeerDe(bufferDecodificador);
+                            // Procesar coordenadas del vecino y enviar ACK de vuelta si procede
+                            enviarPaqueteUDP(new PaqueteRespuestaIteracion(iter.id_origen));
                         }
+                        case RESPUESTA_ITERACION -> {
+                            PaqueteRespuestaIteracion ack = new PaqueteRespuestaIteracion();
+                            ack.LeerDe(bufferDecodificador);
+                            // Registrar confirmación de entrega
+                            respuestas++;
+                            if(respuestas >= tam_grupo - 1) {
+                                enviado = false;
+                                respuestas = 0;
+                                iteraciones--;
+                                //System.out.println("Cliente " + this.id + ": Recibidas respuestas, quedan: " + iteraciones + " iteraciones");
+                            }
+                        }
+                        default -> {}
                     }
-                    default -> {}
+                }
+                catch (SocketTimeoutException e) {
+                    if (enviado && iteraciones > 0) {
+                    enviado = false;
+                    respuestas = 0;
+                    iteraciones--;
+                    System.out.println("Cliente " + this.id + ": Timeout (paquete perdido), avanzando. Quedan: " + iteraciones + " iteraciones");
+                }
                 }
                 if(iteraciones == 0) break;
             }
