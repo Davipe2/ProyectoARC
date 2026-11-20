@@ -15,20 +15,23 @@ public class ManagerCliente {
     };
 
     public void run() {
+        String ipServidor = solicitarIPServidor();
         int numeroClientes = solicitarNumeroClientes();
         int iteraciones = solicitarIteraciones();
-        crearClientes(numeroClientes , iteraciones);
+        crearClientes(ipServidor, numeroClientes, iteraciones);
     }
-    
-    public void crearClientes(int n, int i){
-        for(int j = 0; j < n; j++) {
-            Cliente c = new Cliente();
+
+    public String solicitarIPServidor() {
+        System.out.print("Ingrese la IP del servidor (ej. 192.168.1.40): ");
+        return scanner.next();
+    }
+
+    public void crearClientes(String ipServidor, int n, int i) {
+        for (int j = 0; j < n; j++) {
+            Cliente c = new Cliente(ipServidor);
             c.setIteraciones(i);
-            Thread hilo = new Thread(c);
-            hilo.start();
-            try {
-            Thread.sleep(50); }
-            catch (Exception e) {}
+            new Thread(c).start();
+            try { Thread.sleep(50); } catch (InterruptedException ignored) {}
         }
     }
     

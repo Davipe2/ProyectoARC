@@ -51,11 +51,11 @@ public class Cliente implements Runnable {
     private final ByteBuffer bufferTCPEntrada = ByteBuffer.wrap(arrayTCPEntrada);
     private final ByteBuffer bufferTCPSalida = ByteBuffer.allocate(1024);
 
-    public Cliente () {
-        puertoTCP_servidor = 5000;
+    public Cliente (String ip_servidor) {
+        this.puertoTCP_servidor = 5000;
         //puertoUDP_local = 7000;
         latencia_total = 0.0f;
-        ip_servidor = "127.0.0.1";
+        this.ip_servidor = ip_servidor;
         // Inicializacion del socket UDP local
         try {
         this.socketUDP = new DatagramSocket();
