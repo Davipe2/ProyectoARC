@@ -114,7 +114,7 @@ public class Servidor {
                         PaqueteIteracion iter = new PaqueteIteracion();
                         iter.LeerDe(bufferDecodificador);
                         // Reenvio de las iteraciones
-                        int inicio = (iter.id_origen / tam_max_grupo) * tam_max_grupo;
+                        int inicio = (iter.id_origen & ~(tam_max_grupo - 1));
                         
                         System.out.println("Recibido de: " + iter.id_origen + " enviando a su grupo");
                         for (int i = inicio; i < inicio + tam_max_grupo; i++) {
