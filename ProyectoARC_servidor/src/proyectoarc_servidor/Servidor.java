@@ -24,6 +24,7 @@ public class Servidor {
     private int v;
     private int tam_max_grupo = 10;
     private float latencia_total = 0.0f;
+    private int latenciasRecibidas = 0;
     private boolean activo;
     
     private volatile boolean inicioSimulacion = false;
@@ -229,8 +230,10 @@ public class Servidor {
                                         lat.LeerDe(bufferEntrada);
                                         System.out.println("Latencia de cliente " + lat.id_origen + ": " + lat.latencia);
                                         latencia_total += lat.latencia;
+                                        latenciasRecibidas++;
 
                                         System.out.println("Latencia total :" + latencia_total/ocupacion.cardinality());
+                                        System.out.println("Latencias recibidas :" + latenciasRecibidas);
                                     }
                                     case CIERRE_SESION -> {
                                         //PaqueteCierreSesion cierre = new PaqueteCierreSesion();
