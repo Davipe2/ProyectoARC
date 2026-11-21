@@ -290,7 +290,8 @@ public class Cliente implements Runnable {
                 }
             
                 catch (SocketTimeoutException e) {
-                    System.err.println("Error al enviar latencia: " + e.getMessage());
+                    System.out.println("Cliente " + this.id + ": Timeout final, cerrando bucle UDP");
+                    break;
                 }
             }
         } catch (IOException e) {
