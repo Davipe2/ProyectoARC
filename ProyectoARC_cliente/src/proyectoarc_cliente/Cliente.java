@@ -203,7 +203,7 @@ public class Cliente implements Runnable {
         boolean tiempo = false;
         long latencia_inicio = 0;
         try {
-            socketUDP.setSoTimeout(200);
+            socketUDP.setSoTimeout(500);
             while (activo) {
                 
                 if (!iniciarSimulacion) {
@@ -228,25 +228,28 @@ public class Cliente implements Runnable {
 
                     TipoPaquete tipo = TipoPaquete.desdeId(bufferDecodificador.get());
                     switch (tipo) {
-                        case ITERACION -> {
+                        case ITERACION: {
                             PaqueteIteracion iter = new PaqueteIteracion();
                             iter.LeerDe(bufferDecodificador);
                             // Procesar coordenadas del vecino y enviar ACK de vuelta si procede
                             enviarPaqueteUDP(new PaqueteRespuestaIteracion(iter.id_origen));
+                            break;
                         }
-                        case RESPUESTA_ITERACION -> {
+                        case RESPUESTA_ITERACION: {
                             PaqueteRespuestaIteracion ack = new PaqueteRespuestaIteracion();
                             ack.LeerDe(bufferDecodificador);
                             // Registrar confirmación de entrega
                             respuestas++;
-                            if(respuestas >= tam_grupo - 1) {
+                            if (respuestas >= tam_grupo - 1) {
                                 enviado = false;
                                 respuestas = 0;
                                 iteraciones--;
                                 //System.out.println("Cliente " + this.id + ": Recibidas respuestas, quedan: " + iteraciones + " iteraciones");
                             }
+                            break;
                         }
-                        default -> {}
+                        default:
+                            break;
                     }
                 }
                 catch (SocketTimeoutException e) {
@@ -265,7 +268,31 @@ public class Cliente implements Runnable {
             System.out.println("Cliente " + this.id + ": Iteraciones terminadas");
 
             enviarPaqueteTCP(new PaqueteLatencia(this.id, this.latencia_total/iteraciones_ini));
-
+            
+            socketUDP.setSoTimeout(5000);
+            while (activo) {
+                try{    
+                    socketUDP.receive(paqueteEntrante);
+                    bufferDecodificador.position(0);
+                    bufferDecodificador.limit(paqueteEntrante.getLength());
+                    TipoPaquete tipo = TipoPaquete.desdeId(bufferDecodificador.get());
+                    switch (tipo) {
+                        case ITERACION: {
+                            PaqueteIteracion iter = new PaqueteIteracion();
+                            iter.LeerDe(bufferDecodificador);
+                            // Procesar coordenadas del vecino y enviar ACK de vuelta si procede
+                            enviarPaqueteUDP(new PaqueteRespuestaIteracion(iter.id_origen));
+                            break;
+                        }
+                        default:
+                            break;
+                    }
+                }
+            
+                catch (SocketTimeoutException e) {
+                    System.err.println("Error al enviar latencia: " + e.getMessage());
+                }
+            }
         } catch (IOException e) {
             if (activo) System.err.println("Error UDP: " + e.getMessage());
         }
