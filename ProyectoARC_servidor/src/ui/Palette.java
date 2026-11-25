@@ -1,7 +1,6 @@
 package ui;
 
 import java.awt.*;
-import javax.swing.*;
 
 public class Palette {
     public static final Color BG_DARK = Color.decode("#0B0D0A");

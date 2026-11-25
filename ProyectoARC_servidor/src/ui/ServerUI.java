@@ -1,23 +1,38 @@
 package ui;
 
-import java.awt.*;
-import java.awt.event.*;
-import javax.swing.*;
+import java.awt.Dimension;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.util.function.Consumer;
+import javax.swing.BorderFactory;
+import javax.swing.JFrame;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 public class ServerUI extends JFrame {
+
+    public enum Slot {
+        MAIN,
+        BOT,
+        SIDE_1,
+        SIDE_2,
+        SIDE_3
+    }
+
     private final JPanel rootPanel = new JPanel(null);
-    private final ModulePanel mapPanel = new ModulePanel("SECTOR.MAP");
-    private final ModulePanel telemetryPanel = new ModulePanel("NODE.TELEMETRY");
-    private final ModulePanel groupsPanel = new ModulePanel("GROUP.MATRIX");
-    private final ModulePanel targetPanel = new ModulePanel("TARGET.PROBE");
-    private final ModulePanel logPanel = new ModulePanel("EVENT.STREAM");
+    private final ModuleSlot mainSlot = new ModuleSlot();
+    private final ModuleSlot botSlot = new ModuleSlot();
+    private final ModuleSlot side1Slot = new ModuleSlot();
+    private final ModuleSlot side2Slot = new ModuleSlot();
+    private final ModuleSlot side3Slot = new ModuleSlot();
     private final JTextField commandField = new JTextField();
 
     public ServerUI() {
         super("CRT TELEMETRY // SERVER CONTROL");
         setUndecorated(true);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setMinimumSize(new Dimension(1024, 680));
         setSize(1280, 800);
         setLocationRelativeTo(null);
 
@@ -25,15 +40,17 @@ public class ServerUI extends JFrame {
         setContentPane(rootPanel);
 
         configureCommandField();
+        initDefaultSlots();
 
-        rootPanel.add(mapPanel);
-        rootPanel.add(telemetryPanel);
-        rootPanel.add(groupsPanel);
-        rootPanel.add(targetPanel);
-        rootPanel.add(logPanel);
+        rootPanel.add(mainSlot);
+        rootPanel.add(botSlot);
+        rootPanel.add(side1Slot);
+        rootPanel.add(side2Slot);
+        rootPanel.add(side3Slot);
         rootPanel.add(commandField);
 
         layoutModules();
+
         rootPanel.addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
@@ -50,9 +67,53 @@ public class ServerUI extends JFrame {
         commandField.setBorder(BorderFactory.createLineBorder(Palette.AMBER_PRIMARY, 1));
     }
 
+    private void initDefaultSlots() {
+        mainSlot.setView(new ModulePanel("SECTOR.MAP"));
+        botSlot.setView(new ModulePanel("EVENT.STREAM"));
+        side1Slot.setView(new ModulePanel("NODE.TELEMETRY"));
+        side2Slot.setView(new ModulePanel("GROUP.MATRIX"));
+        side3Slot.setView(new ModulePanel("TARGET.PROBE"));
+    }
+
+    public void setSlotView(Slot slot, ModulePanel panel) {
+        slotFor(slot).setView(panel);
+    }
+
+    public ModulePanel getSlotView(Slot slot) {
+        return slotFor(slot).getView();
+    }
+
+    // Ni idea lo q hace
+    public <T extends ModulePanel> void configureActiveView(Slot slot, Class<T> type, Consumer<T> configurator) {
+        ModulePanel current = getSlotView(slot);
+        if (type.isInstance(current)) {
+            configurator.accept(type.cast(current));
+            current.repaint();
+        }
+    }
+
+    public void repaintActiveViews() {
+        for (Slot slot : Slot.values()) {
+            ModulePanel active = getSlotView(slot);
+            if (active != null) {
+                active.repaint();
+            }
+        }
+    }
+
+    private ModuleSlot slotFor(Slot slot) {
+        return switch (slot) {
+            case MAIN -> mainSlot;
+            case BOT -> botSlot;
+            case SIDE_1 -> side1Slot;
+            case SIDE_2 -> side2Slot;
+            case SIDE_3 -> side3Slot;
+        };
+    }
+
     private void layoutModules() {
-        int w = rootPanel.getWidth();
-        int h = rootPanel.getHeight();
+        int w = getWidth();
+        int h = getHeight();
         if (w <= 0 || h <= 0) {
             return;
         }
@@ -78,26 +139,23 @@ public class ServerUI extends JFrame {
         int rightX = gap * 2 + leftW;
 
         // Izquierda: mapa = 2 paneles pequenos + gap; log = misma altura que el panel inferior derecho
-        mapPanel.setBounds(gap, y1, leftW, mapH);
-        logPanel.setBounds(gap, bottomY, leftW, bottomH);
+        mainSlot.setBounds(gap, y1, leftW, mapH);
+        botSlot.setBounds(gap, bottomY, leftW, bottomH);
 
         // Derecha: 3 paneles apilados ocupando exactamente usableH
-        telemetryPanel.setBounds(rightX, y1, rightW, smallH);
-        groupsPanel.setBounds(rightX, y2, rightW, smallH);
-        targetPanel.setBounds(rightX, bottomY, rightW, bottomH);
+        side1Slot.setBounds(rightX, y1, rightW, smallH);
+        side2Slot.setBounds(rightX, y2, rightW, smallH);
+        side3Slot.setBounds(rightX, bottomY, rightW, bottomH);
 
         int cmdY = bottomY + bottomH + gap;
         commandField.setBounds(gap, cmdY, w - gap * 2, cmdHeight);
     }
 
     public void tickMockData(int tickCount) {
-        //mapPanel.setPreviewLine("Tick " + tickCount + " -> posiciones activas y cuadrante");
-        //telemetryPanel.setPreviewLine("Clientes: " + (12 + (tickCount % 7)) + " | RTT: " + (18 + (tickCount % 14)) + " ms");
-        //groupsPanel.setPreviewLine("G0: " + (4 + tickCount % 3) + " | G1: " + (5 + tickCount % 4) + " | G2: " + (3 + tickCount % 2));
-        //targetPanel.setPreviewLine("Objetivo: #" + ((tickCount % 15) + 1) + " | Puerto UDP: 5000");
-        //logPanel.setPreviewLine("[TCP/UDP] #" + tickCount + " traza filtrada correcta");
-        rootPanel.repaint();
+        repaintActiveViews();
     }
+
+    
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
