@@ -21,6 +21,10 @@ class ModulePanel extends JPanel {
         setOpaque(true);
     }
 
+    protected ModulePanel copyState() {
+        return new ModulePanel(this.title);
+    }
+
     protected String getTitle() {
         return title;
     }

@@ -4,10 +4,10 @@ import java.awt.*;
 import javax.swing.*;
 
 
-class ModuleSlot extends JPanel {
+class Slot extends JPanel {
     private ModulePanel currentView;
 
-    ModuleSlot() {
+    Slot() {
         super(new BorderLayout());
         setBackground(Palette.BG_ELEVATED);
         setOpaque(true);
