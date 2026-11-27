@@ -1,0 +1,321 @@
+package ui;
+
+import proyectoarc_servidor.LogHandler;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.util.function.Consumer;
+import javax.swing.BorderFactory;
+import javax.swing.JFrame;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import java.util.ArrayList;
+import java.util.List;
+
+public class ServerUI extends JFrame {
+
+    public enum SlotType {
+        MAIN,
+        BOT,
+        SIDE1,
+        SIDE2,
+        SIDE3
+    }
+
+    private static final String CMD_PREFIX = " >> ";
+    private final JPanel rootPanel = new JPanel(null);
+    private final Slot mainSlot = new Slot();
+    private final Slot botSlot = new Slot();
+    private final Slot side1Slot = new Slot();
+    private final Slot side2Slot = new Slot();
+    private final Slot side3Slot = new Slot();
+    private final JTextField commandField = new JTextField();
+
+    private final List<String> commandHistory = new ArrayList<>();
+    private int historyIndex = -1;
+    private String commandDraft = "";
+    public ServerUI() {
+        super("CRT TELEMETRY // SERVER CONTROL");
+        setUndecorated(true);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setSize(1280, 800);
+        setLocationRelativeTo(null);
+
+        rootPanel.setBackground(Palette.BG_DARK);
+        setContentPane(rootPanel);
+
+        commandField.setText(" >> ");
+        configureCommandField();
+        initDefaultSlots();
+
+        rootPanel.add(mainSlot);
+        rootPanel.add(botSlot);
+        rootPanel.add(side1Slot);
+        rootPanel.add(side2Slot);
+        rootPanel.add(side3Slot);
+        rootPanel.add(commandField);
+
+        layoutModules();
+
+        rootPanel.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                layoutModules();
+            }
+        });
+    }
+
+    private void configureCommandField() {
+        commandField.setBackground(Palette.BG_ELEVATED);
+        commandField.setForeground(Palette.AMBER_PRIMARY);
+        commandField.setCaretColor(Palette.AMBER_PRIMARY);
+        commandField.setFont(Palette.FONT_BODY);
+        commandField.setBorder(BorderFactory.createLineBorder(Palette.AMBER_PRIMARY, 1));
+        commandField.setText(CMD_PREFIX);
+
+        commandField.addCaretListener(e -> {
+            int target = Math.min(CMD_PREFIX.length(), commandField.getText().length());
+            if (commandField.getCaretPosition() < target) {
+                commandField.setCaretPosition(target);
+            }
+        });
+
+        commandField.addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override
+            public void keyPressed(java.awt.event.KeyEvent e) {
+                int code = e.getKeyCode();
+
+                if (code == java.awt.event.KeyEvent.VK_BACK_SPACE
+                        && commandField.getCaretPosition() <= CMD_PREFIX.length()) {
+                    e.consume();
+                } else if (code == java.awt.event.KeyEvent.VK_UP) {
+                    if (commandHistory.isEmpty()) {
+                        e.consume();
+                        return;
+                    }
+                    if (historyIndex == -1) {
+                        commandDraft = currentCommandInput();
+                        historyIndex = commandHistory.size() - 1;
+                    } else if (historyIndex > 0) {
+                        historyIndex--;
+                    }
+                    setCommandInput(commandHistory.get(historyIndex));
+                    e.consume();
+                } else if (code == java.awt.event.KeyEvent.VK_DOWN) {
+                    if (historyIndex == -1) {
+                        e.consume();
+                        return;
+                    }
+                    if (historyIndex < commandHistory.size() - 1) {
+                        historyIndex++;
+                        setCommandInput(commandHistory.get(historyIndex));
+                    } else {
+                        historyIndex = -1;
+                        setCommandInput(commandDraft);
+                        commandDraft = "";
+                    }
+                    e.consume();
+                } else if (code == java.awt.event.KeyEvent.VK_ENTER) {
+                    String raw = commandField.getText();
+                    String command = raw.length() >= CMD_PREFIX.length()
+                            ? raw.substring(CMD_PREFIX.length()).trim().toLowerCase()
+                            : "";
+                    if (!command.isEmpty()) {
+                        if (commandHistory.isEmpty() || !commandHistory.get(commandHistory.size() - 1).equals(command)) {
+                            commandHistory.add(command);
+                        }
+                        historyIndex = -1;
+                        commandDraft = "";
+                        processedCommand(command);
+                    }
+                    commandField.setText(CMD_PREFIX);
+                    e.consume();
+                }
+            }
+        });
+    }
+    private String currentCommandInput() {
+        String text = commandField.getText();
+        if (text == null || text.length() < CMD_PREFIX.length()) {
+            return "";
+        }
+        return text.substring(CMD_PREFIX.length());
+    }
+
+    private void setCommandInput(String text) {
+        String safe = (text == null) ? "" : text;
+        String full = CMD_PREFIX + safe;
+        commandField.setText(full);
+        commandField.setCaretPosition(full.length());
+    }
+
+    private void initDefaultSlots() {
+        mainSlot.setView(new ModulePanel("SECTOR.MAP"));
+        botSlot.setView(new LogPanel());
+        side1Slot.setView(new ModulePanel("NODE.TELEMETRY"));
+        side2Slot.setView(new ModulePanel("GROUP.MATRIX"));
+        side3Slot.setView(new ModulePanel("TARGET.PROBE"));
+    }
+
+    public void setSlotView(SlotType slot, ModulePanel panel) {
+        slotFor(slot).setView(panel);
+    }
+
+    public ModulePanel getSlotView(SlotType slot) {
+        return slotFor(slot).getView();
+    }
+
+    // Ni idea lo q hace
+    public <T extends ModulePanel> void configureActiveView(SlotType slot, Class<T> type, Consumer<T> configurator) {
+        ModulePanel current = getSlotView(slot);
+        if (type.isInstance(current)) {
+            configurator.accept(type.cast(current));
+            current.repaint();
+        }
+    }
+
+    public void repaintActiveViews() {
+        for (SlotType slot : SlotType.values()) {
+            ModulePanel active = getSlotView(slot);
+            if (active != null) {
+                active.repaint();
+            }
+        }
+    }
+
+    private Slot slotFor(SlotType slot) {
+        return switch (slot) {
+            case MAIN -> mainSlot;
+            case BOT -> botSlot;
+            case SIDE1 -> side1Slot;
+            case SIDE2 -> side2Slot;
+            case SIDE3 -> side3Slot;
+        };
+    }
+
+    private void layoutModules() {
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+
+        int gap = 8;
+        int cmdHeight = 28;
+        int usableH = h - cmdHeight - gap * 4;
+        if (usableH < 120) {
+            return;
+        }
+
+        int smallH = (usableH - gap * 2) / 3;
+
+        int y1 = gap;
+        int y2 = y1 + smallH + gap;
+        int bottomY = y2 + smallH + gap;
+        int bottomH = (gap + usableH) - bottomY;
+
+        int mapH = smallH * 2 + gap;
+
+        int leftW = (int) ((w - gap * 3) * 0.68);
+        int rightW = (w - gap * 3) - leftW;
+        int rightX = gap * 2 + leftW;
+
+        // Izquierda: mapa = 2 paneles pequenos + gap; log = misma altura que el panel inferior derecho
+        mainSlot.setBounds(gap, y1, leftW, mapH);
+        botSlot.setBounds(gap, bottomY, leftW, bottomH);
+
+        // Derecha: 3 paneles apilados ocupando exactamente usableH
+        side1Slot.setBounds(rightX, y1, rightW, smallH);
+        side2Slot.setBounds(rightX, y2, rightW, smallH);
+        side3Slot.setBounds(rightX, bottomY, rightW, bottomH);
+
+        int cmdY = bottomY + bottomH + gap;
+        commandField.setBounds(gap, cmdY, w - gap * 2, cmdHeight);
+    }
+
+    private void processedCommand(String command) {
+        ArrayList<String> args = new ArrayList<>();
+
+        for(String arg : command.split(" "))
+            args.add(arg);
+
+        switch (args.get(0)) {
+            case "show":
+                if (args.size() < 3) {
+                    LogHandler.append("[CMD][ERR] Usage: show <module> <slot>");
+                    break;
+                }
+                String moduleName = args.get(1).toUpperCase();
+                String slotName = args.get(2).toUpperCase();
+                try {
+                    SlotType slotType = SlotType.valueOf(slotName);
+                    ModulePanel newModule = new ModulePanel(moduleName);
+                    setSlotView(slotType, newModule);
+                } catch (IllegalArgumentException e) {
+                    LogHandler.append("[CMD][ERR] Invalid slot name: " + slotName);
+                }
+                LogHandler.append("[CMD] Shown module in slot: " + slotName + " -> " + moduleName);
+                break;
+            case "swap":
+                if (args.size() < 3) {
+                    LogHandler.append("[CMD][ERR] Usage: swap <slot> <slot>");
+                    break;
+                }
+                String slot1Name = args.get(1).toUpperCase();
+                String slot2Name = args.get(2).toUpperCase();
+                if (slot1Name.equals(slot2Name)) {
+                    LogHandler.append("[CMD][ERR] Cannot swap the same slot: " + slot1Name);
+                    break;
+                }
+                try {
+                    SlotType slot1 = SlotType.valueOf(slot1Name);
+                    SlotType slot2 = SlotType.valueOf(slot2Name);
+                    ModulePanel module1 = getSlotView(slot1);
+                    ModulePanel module2 = getSlotView(slot2);
+                    setSlotView(slot1, module2);
+                    setSlotView(slot2, module1);
+                    LogHandler.append("[CMD] Swapped slots: " + slot1Name + " <-> " + slot2Name);
+                } catch (IllegalArgumentException e) {
+                    LogHandler.append("[CMD][ERR] Invalid slots names: " + slot1Name + ", " + slot2Name);
+                }
+                break;
+            case "copy":
+                if (args.size() < 3) {
+                    LogHandler.append("[CMD][ERR] Usage: copy <slot> <slot>");
+                    break;
+                }
+                String sourceSlotName = args.get(1).toUpperCase();
+                String targetSlotName = args.get(2).toUpperCase();
+                try {
+                    SlotType targetSlot = SlotType.valueOf(targetSlotName);
+                    ModulePanel sourceModule = getSlotView(SlotType.valueOf(sourceSlotName));
+                    setSlotView(targetSlot, sourceModule.copyState());
+                    LogHandler.append("[CMD] Copied module: " + sourceSlotName + " -> " + targetSlotName);
+                } catch (IllegalArgumentException e) {
+                    LogHandler.append("[CMD][ERR] Invalid slots names: " + sourceSlotName + ", " + targetSlotName);
+                }
+                break;
+            case "help":
+                // Handle help command
+                break;
+            case "clear":
+                LogHandler.clear();
+                break;
+            case "exit":
+                System.exit(0);
+                break;
+            default:
+                LogHandler.append("[CMD][ERR] Unknown command: " + command);
+        }
+
+        repaintActiveViews();
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            ServerUI ui = new ServerUI();
+            ui.setVisible(true);
+        });
+    }
+}
