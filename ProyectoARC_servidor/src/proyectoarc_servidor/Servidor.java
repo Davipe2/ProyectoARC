@@ -26,7 +26,12 @@ public class Servidor {
     private float latencia_total = 0.0f;
     private int latenciasRecibidas = 0;
     private boolean activo;
-    
+
+    private final float[] latencias = new float[100];
+    private int latenciasIndex = 0;
+    private int count = 0; // Cuántas muestras válidas llevas (de 0 a 100)
+
+
     private volatile boolean inicioSimulacion = false;
     private ArrayList<SesionCliente> sesiones = new ArrayList<SesionCliente>();
     BitSet ocupacion = new BitSet();
@@ -231,11 +236,12 @@ public class Servidor {
                                         PaqueteLatencia lat = new PaqueteLatencia();
                                         lat.LeerDe(bufferEntrada);
                                         LogHandler.append("[TCP][LAT] Latency from client " + lat.id_origen + ": " + lat.latencia);
-                                        latencia_total += lat.latencia;
-                                        latenciasRecibidas++;
+                                        //latencia_total += lat.latencia;
+                                        addLatencia(lat.latencia);
+                                        //latenciasRecibidas++;
 
-                                        LogHandler.append("[TCP][LAT] Total latency: " + latencia_total/ocupacion.cardinality());
-                                        LogHandler.append("[TCP][LAT] Received latencies: " + latenciasRecibidas);
+                                        //LogHandler.append("[TCP][LAT] Total latency: " + latencia_total/ocupacion.cardinality());
+                                        //ogHandler.append("[TCP][LAT] Received latencies: " + latenciasRecibidas);
                                     }
                                     case CIERRE_SESION -> {
                                         //PaqueteCierreSesion cierre = new PaqueteCierreSesion();
@@ -273,5 +279,26 @@ public class Servidor {
     
     public void setV(int _v){
         tam_max_grupo = _v;
+    }
+
+    public void addLatencia(float valor) {
+        latencias[latenciasIndex] = valor;
+        latenciasIndex = (latenciasIndex + 1) % latencias.length;
+        if (count < latencias.length) {
+            count++;
+        }
+    }
+
+    public float getLatenciaMedia() {
+        if (count == 0) {
+            return 0.0f;
+        }
+
+        float latenciaTotal = 0.0f;
+        for (int i = 0; i < count; i++) {
+            latenciaTotal += latencias[i];
+        }
+
+        return latenciaTotal / count;
     }
 }

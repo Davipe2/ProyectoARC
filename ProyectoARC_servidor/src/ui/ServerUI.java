@@ -1,5 +1,6 @@
 package ui;
 
+import proyectoarc_servidor.Servidor;
 import proyectoarc_servidor.LogHandler;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -9,6 +10,7 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.Timer;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +25,8 @@ public class ServerUI extends JFrame {
         SIDE3
     }
 
+    private Servidor server;
+    private final Timer refreshTimer;
     private static final String CMD_PREFIX = " >> ";
     private final JPanel rootPanel = new JPanel(null);
     private final Slot mainSlot = new Slot();
@@ -35,7 +39,8 @@ public class ServerUI extends JFrame {
     private final List<String> commandHistory = new ArrayList<>();
     private int historyIndex = -1;
     private String commandDraft = "";
-    public ServerUI() {
+    public ServerUI(Servidor server) {
+        this.server = server;
         super("CRT TELEMETRY // SERVER CONTROL");
         setUndecorated(true);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -49,6 +54,8 @@ public class ServerUI extends JFrame {
         configureCommandField();
         initDefaultSlots();
 
+
+
         rootPanel.add(mainSlot);
         rootPanel.add(botSlot);
         rootPanel.add(side1Slot);
@@ -57,6 +64,15 @@ public class ServerUI extends JFrame {
         rootPanel.add(commandField);
 
         layoutModules();
+
+        refreshTimer = new Timer(1000, e -> {
+            for (SlotType slot : SlotType.values()) {
+                    configureActiveView(slot, LatencyGraphPanel.class, LatencyGraphPanel::recordSample);
+                }
+                repaintActiveViews();
+            });
+        refreshTimer.setInitialDelay(1000);
+        refreshTimer.start();
 
         rootPanel.addComponentListener(new ComponentAdapter() {
             @Override
@@ -153,7 +169,7 @@ public class ServerUI extends JFrame {
     private void initDefaultSlots() {
         mainSlot.setView(new ModulePanel("SECTOR.MAP"));
         botSlot.setView(new LogPanel());
-        side1Slot.setView(new ModulePanel("NODE.TELEMETRY"));
+        side1Slot.setView(new LatencyGraphPanel(server));
         side2Slot.setView(new ModulePanel("GROUP.MATRIX"));
         side3Slot.setView(new ModulePanel("TARGET.PROBE"));
     }
@@ -310,12 +326,5 @@ public class ServerUI extends JFrame {
         }
 
         repaintActiveViews();
-    }
-
-    public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
-            ServerUI ui = new ServerUI();
-            ui.setVisible(true);
-        });
     }
 }

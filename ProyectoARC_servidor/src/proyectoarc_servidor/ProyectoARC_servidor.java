@@ -6,11 +6,11 @@ import ui.ServerUI;
 public class ProyectoARC_servidor {
 
     public static void main(String[] args) {
-        ServerUI ui = new ServerUI();
         System.out.print("Arrancando el servidor... \n");
         int n = solicitarNumeroClientes();
         int v = solicitarNumeroVecinos();
         Servidor servidor = new Servidor(n,v);
+        ServerUI ui = new ServerUI(servidor);
         ui.setVisible(true);
         
         try {
