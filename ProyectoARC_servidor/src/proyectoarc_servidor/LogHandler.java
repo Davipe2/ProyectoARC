@@ -10,6 +10,7 @@ public final class LogHandler {
     private static String[] buffer = new String[DEFAULT_CAPACITY];
     private static int nextIndex = 0;
     private static int count = 0;
+    private static boolean udpFiltering = false;
 
     private LogHandler() {}
 
@@ -66,6 +67,10 @@ public final class LogHandler {
         return result;
     }
 
+    public static synchronized boolean getUDPFiltering() {
+        return udpFiltering;
+    }
+    
     public static synchronized void clear() {
         buffer = new String[buffer.length];
         nextIndex = 0;
