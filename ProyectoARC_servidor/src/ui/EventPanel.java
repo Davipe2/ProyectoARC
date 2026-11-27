@@ -1,6 +1,6 @@
 package ui;
 
-import proyectoarc_servidor.LogHandler;
+import proyectoarc_servidor.EventHandler;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -10,16 +10,16 @@ import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
 import java.util.List;
 
-public class LogPanel extends ModulePanel {
+public class EventPanel extends ModulePanel {
 
     private String filter = "";
     private int scrollOffset = 0; // 0 = pegado al final (mas reciente); > 0 = lineas subidas hacia atras
 
-    public LogPanel() {
+    public EventPanel() {
         this("EVENT.STREAM");
     }
 
-    public LogPanel(String title) {
+    public EventPanel(String title) {
         super(title);
         addMouseWheelListener(new MouseWheelListener() {
             @Override
@@ -37,7 +37,7 @@ public class LogPanel extends ModulePanel {
     
     @Override
     protected ModulePanel copyState() {
-        LogPanel copy = new LogPanel(getTitle());
+        EventPanel copy = new EventPanel(getTitle());
         copy.setFilter(this.filter);
         copy.setScrollOffset(this.scrollOffset);
         return copy;
@@ -72,7 +72,7 @@ public class LogPanel extends ModulePanel {
             return;
         }
 
-        List<String> matching = LogHandler.filter(filter);
+        List<String> matching = EventHandler.filter(filter);
         int total = matching.size();
 
         Graphics2D g2 = (Graphics2D) g.create();

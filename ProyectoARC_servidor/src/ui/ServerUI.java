@@ -1,7 +1,7 @@
 package ui;
 
 import proyectoarc_servidor.Servidor;
-import proyectoarc_servidor.LogHandler;
+import proyectoarc_servidor.EventHandler;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.util.function.Consumer;
@@ -23,6 +23,10 @@ public class ServerUI extends JFrame {
         SIDE1,
         SIDE2,
         SIDE3
+    }
+    public enum ModuleType {
+        EVENT_STREAM,
+        LATENCY_GRAPH,
     }
 
     private Servidor server;
@@ -49,8 +53,7 @@ public class ServerUI extends JFrame {
 
         rootPanel.setBackground(Palette.BG_DARK);
         setContentPane(rootPanel);
-
-        commandField.setText(" >> ");
+        
         configureCommandField();
         initDefaultSlots();
 
@@ -89,6 +92,7 @@ public class ServerUI extends JFrame {
         commandField.setFont(Palette.FONT_BODY);
         commandField.setBorder(BorderFactory.createLineBorder(Palette.AMBER_PRIMARY, 1));
         commandField.setText(CMD_PREFIX);
+        commandField.setCaretPosition(CMD_PREFIX.length());
 
         commandField.addCaretListener(e -> {
             int target = Math.min(CMD_PREFIX.length(), commandField.getText().length());
@@ -168,7 +172,7 @@ public class ServerUI extends JFrame {
 
     private void initDefaultSlots() {
         mainSlot.setView(new ModulePanel("SECTOR.MAP"));
-        botSlot.setView(new LogPanel());
+        botSlot.setView(new EventPanel());
         side1Slot.setView(new LatencyGraphPanel(server));
         side2Slot.setView(new ModulePanel("GROUP.MATRIX"));
         side3Slot.setView(new ModulePanel("TARGET.PROBE"));
@@ -207,6 +211,13 @@ public class ServerUI extends JFrame {
             case SIDE1 -> side1Slot;
             case SIDE2 -> side2Slot;
             case SIDE3 -> side3Slot;
+        };
+    }
+
+    private ModulePanel moduleFor(ModuleType module) {
+        return switch (module) {
+            case EVENT_STREAM -> new EventPanel();
+            case LATENCY_GRAPH -> new LatencyGraphPanel(server);
         };
     }
 
@@ -259,29 +270,29 @@ public class ServerUI extends JFrame {
         switch (args.get(0)) {
             case "show":
                 if (args.size() < 3) {
-                    LogHandler.append("[CMD][ERR] Usage: show <module> <slot>");
+                    EventHandler.append("[CMD][ERR] Usage: show <module> <slot>");
                     break;
                 }
-                String moduleName = args.get(1).toUpperCase();
+                String moduleName = args.get(1).toUpperCase().replace('.', '_');
                 String slotName = args.get(2).toUpperCase();
                 try {
                     SlotType slotType = SlotType.valueOf(slotName);
-                    ModulePanel newModule = new ModulePanel(moduleName);
+                    ModulePanel newModule = moduleFor(ModuleType.valueOf(moduleName));
                     setSlotView(slotType, newModule);
                 } catch (IllegalArgumentException e) {
-                    LogHandler.append("[CMD][ERR] Invalid slot name: " + slotName);
+                    EventHandler.append("[CMD][ERR] Invalid slot name: " + slotName);
                 }
-                LogHandler.append("[CMD] Shown module in slot: " + slotName + " -> " + moduleName);
+                EventHandler.append("[CMD] Shown module in slot: " + slotName + " -> " + moduleName);
                 break;
             case "swap":
                 if (args.size() < 3) {
-                    LogHandler.append("[CMD][ERR] Usage: swap <slot> <slot>");
+                    EventHandler.append("[CMD][ERR] Usage: swap <slot> <slot>");
                     break;
                 }
                 String slot1Name = args.get(1).toUpperCase();
                 String slot2Name = args.get(2).toUpperCase();
                 if (slot1Name.equals(slot2Name)) {
-                    LogHandler.append("[CMD][ERR] Cannot swap the same slot: " + slot1Name);
+                    EventHandler.append("[CMD][ERR] Cannot swap the same slot: " + slot1Name);
                     break;
                 }
                 try {
@@ -291,14 +302,14 @@ public class ServerUI extends JFrame {
                     ModulePanel module2 = getSlotView(slot2);
                     setSlotView(slot1, module2);
                     setSlotView(slot2, module1);
-                    LogHandler.append("[CMD] Swapped slots: " + slot1Name + " <-> " + slot2Name);
+                    EventHandler.append("[CMD] Swapped slots: " + slot1Name + " <-> " + slot2Name);
                 } catch (IllegalArgumentException e) {
-                    LogHandler.append("[CMD][ERR] Invalid slots names: " + slot1Name + ", " + slot2Name);
+                    EventHandler.append("[CMD][ERR] Invalid slots names: " + slot1Name + ", " + slot2Name);
                 }
                 break;
             case "copy":
                 if (args.size() < 3) {
-                    LogHandler.append("[CMD][ERR] Usage: copy <slot> <slot>");
+                    EventHandler.append("[CMD][ERR] Usage: copy <slot> <slot>");
                     break;
                 }
                 String sourceSlotName = args.get(1).toUpperCase();
@@ -307,22 +318,22 @@ public class ServerUI extends JFrame {
                     SlotType targetSlot = SlotType.valueOf(targetSlotName);
                     ModulePanel sourceModule = getSlotView(SlotType.valueOf(sourceSlotName));
                     setSlotView(targetSlot, sourceModule.copyState());
-                    LogHandler.append("[CMD] Copied module: " + sourceSlotName + " -> " + targetSlotName);
+                    EventHandler.append("[CMD] Copied module: " + sourceSlotName + " -> " + targetSlotName);
                 } catch (IllegalArgumentException e) {
-                    LogHandler.append("[CMD][ERR] Invalid slots names: " + sourceSlotName + ", " + targetSlotName);
+                    EventHandler.append("[CMD][ERR] Invalid slots names: " + sourceSlotName + ", " + targetSlotName);
                 }
                 break;
             case "help":
                 // Handle help command
                 break;
             case "clear":
-                LogHandler.clear();
+                EventHandler.clear();
                 break;
             case "exit":
                 System.exit(0);
                 break;
             default:
-                LogHandler.append("[CMD][ERR] Unknown command: " + command);
+                EventHandler.append("[CMD][ERR] Unknown command: " + command);
         }
 
         repaintActiveViews();

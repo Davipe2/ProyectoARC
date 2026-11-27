@@ -121,8 +121,8 @@ public class Servidor {
                         int inicio = (iter.id_origen & ~(tam_max_grupo - 1));
                         
                         //System.out.println("Recibido de: " + iter.id_origen + " enviando a su grupo");
-                        if(LogHandler.getUDPFiltering())
-                            LogHandler.append("[UDP][IT] Received iteration from client " + iter.id_origen + ", redirecting to group members");
+                        if(EventHandler.getUDPFiltering())
+                            EventHandler.append("[UDP][IT] Received iteration from client " + iter.id_origen + ", redirecting to group members");
                         for (int i = inicio; i < inicio + tam_max_grupo; i++) {
                             if(i != iter.id_origen && ocupacion.get(i))
                                 sesiones.get(i).enviarPaqueteUDP(iter, bufferUDPSalida, socketUDP);
@@ -132,8 +132,8 @@ public class Servidor {
                         PaqueteRespuestaIteracion ack = new PaqueteRespuestaIteracion();
                         ack.LeerDe(bufferDecodificador);
                         // Reenvio de ack
-                        if(LogHandler.getUDPFiltering())
-                            LogHandler.append("[UDP][ACK] Sending iteration acknowledgment to client " + ack.id_destino);
+                        if(EventHandler.getUDPFiltering())
+                            EventHandler.append("[UDP][ACK] Sending iteration acknowledgment to client " + ack.id_destino);
                         sesiones.get(ack.id_destino).enviarPaqueteUDP(ack, bufferUDPSalida, socketUDP);
                     }
                     default -> {}
@@ -148,7 +148,7 @@ public class Servidor {
         serverSocket = new ServerSocket();
         serverSocket.setReuseAddress(true);
         serverSocket.bind(new InetSocketAddress(puertoTCP), 1000);
-        LogHandler.append("[TCP] TCP Server connected on port " + puertoTCP);
+        EventHandler.append("[TCP] TCP Server connected on port " + puertoTCP);
     }
 
     public void bucleEscuchaRegistros() {
@@ -177,7 +177,7 @@ public class Servidor {
                         
                         ocupacion.set(idAsignada);
 
-                        LogHandler.append("[TCP] Registered client ID " + idAsignada);
+                        EventHandler.append("[TCP] Registered client ID " + idAsignada);
 
                         // Responde inmediatamente con la confirmación de acceso
                         PaqueteRespuestaAcceso respuesta = new PaqueteRespuestaAcceso(
@@ -235,12 +235,12 @@ public class Servidor {
                                     case LATENCIA -> {
                                         PaqueteLatencia lat = new PaqueteLatencia();
                                         lat.LeerDe(bufferEntrada);
-                                        LogHandler.append("[TCP][LAT] Latency from client " + lat.id_origen + ": " + lat.latencia);
+                                        EventHandler.append("[TCP][LAT] Latency from client " + lat.id_origen + ": " + lat.latencia);
                                         //latencia_total += lat.latencia;
                                         addLatencia(lat.latencia);
                                         //latenciasRecibidas++;
 
-                                        //LogHandler.append("[TCP][LAT] Total latency: " + latencia_total/ocupacion.cardinality());
+                                        //EventHandler.append("[TCP][LAT] Total latency: " + latencia_total/ocupacion.cardinality());
                                         //ogHandler.append("[TCP][LAT] Received latencies: " + latenciasRecibidas);
                                     }
                                     case CIERRE_SESION -> {

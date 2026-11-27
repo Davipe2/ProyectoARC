@@ -3,7 +3,7 @@ package proyectoarc_servidor;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class LogHandler {
+public final class EventHandler {
 
     private static final int DEFAULT_CAPACITY = 500;
 
@@ -12,7 +12,7 @@ public final class LogHandler {
     private static int count = 0;
     private static boolean udpFiltering = false;
 
-    private LogHandler() {}
+    private EventHandler() {}
 
     public static synchronized void append(String message) {
         if (message == null) {
@@ -70,7 +70,7 @@ public final class LogHandler {
     public static synchronized boolean getUDPFiltering() {
         return udpFiltering;
     }
-    
+
     public static synchronized void clear() {
         buffer = new String[buffer.length];
         nextIndex = 0;
