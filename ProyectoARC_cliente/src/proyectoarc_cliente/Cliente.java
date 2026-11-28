@@ -28,6 +28,8 @@ public class Cliente implements Runnable {
     private float latencia_total;
     private float[] coords = new float[2];
     
+    private boolean enviar_latencia_por_iteracion = true;
+    
     private boolean activo;
     private volatile boolean iniciarSimulacion;
     
@@ -202,6 +204,7 @@ public class Cliente implements Runnable {
         boolean enviado = false;
         boolean tiempo = false;
         long latencia_inicio = 0;
+        long latencia_iteracion_inicio = 0;
         try {
             socketUDP.setSoTimeout(500);
             while (activo) {
@@ -232,6 +235,7 @@ public class Cliente implements Runnable {
                             PaqueteIteracion iter = new PaqueteIteracion();
                             iter.LeerDe(bufferDecodificador);
                             // Procesar coordenadas del vecino y enviar ACK de vuelta si procede
+                            latencia_iteracion_inicio = System.nanoTime();
                             enviarPaqueteUDP(new PaqueteRespuestaIteracion(iter.id_origen));
                             break;
                         }
@@ -244,6 +248,9 @@ public class Cliente implements Runnable {
                                 enviado = false;
                                 respuestas = 0;
                                 iteraciones--;
+                                if(enviar_latencia_por_iteracion)
+                                    enviarPaqueteTCP(new PaqueteLatencia(this.id, (System.nanoTime() - latencia_iteracion_inicio) / 1000000.0f));
+
                                 //System.out.println("Cliente " + this.id + ": Recibidas respuestas, quedan: " + iteraciones + " iteraciones");
                             }
                             break;
@@ -258,7 +265,7 @@ public class Cliente implements Runnable {
                     respuestas = 0;
                     iteraciones--;
                     System.out.println("Cliente " + this.id + ": Timeout (paquete perdido), avanzando. Quedan: " + iteraciones + " iteraciones");
-                }
+                    }
                 }
                 if(iteraciones == 0) break;
             }
@@ -267,6 +274,7 @@ public class Cliente implements Runnable {
             this.latencia_total = (System.nanoTime() - latencia_inicio) / 1000000.0f;
             System.out.println("Cliente " + this.id + ": Iteraciones terminadas");
 
+            if(!enviar_latencia_por_iteracion)
             enviarPaqueteTCP(new PaqueteLatencia(this.id, this.latencia_total/iteraciones_ini));
             
             socketUDP.setSoTimeout(5000);

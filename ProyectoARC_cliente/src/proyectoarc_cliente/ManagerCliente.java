@@ -31,7 +31,7 @@ public class ManagerCliente {
             Cliente c = new Cliente(ipServidor);
             c.setIteraciones(i);
             new Thread(c).start();
-            try { Thread.sleep(50); } catch (InterruptedException ignored) {}
+            try { Thread.sleep(25); } catch (InterruptedException ignored) {}
         }
     }
     
