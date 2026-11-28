@@ -28,7 +28,10 @@ public class Cliente implements Runnable {
     private int respuestas;
     private float latencia_total;
     private float[] coords = new float[2];
-    private final Random GeneradorFloats = new Random();
+    
+    private final boolean randomCoords = false;
+    private final boolean continousCoords = true;
+    private final float coords_step = 0.0025f;
     
     private boolean enviar_latencia_por_iteracion = true;
     
@@ -67,7 +70,7 @@ public class Cliente implements Runnable {
         } catch (Exception e) {}
         activo = true;
         respuestas = 0;
-
+        generateRandomCoords();
     }
 
     @Override
@@ -217,7 +220,10 @@ public class Cliente implements Runnable {
                 }
                 
                 if(!enviado && iteraciones != 0) {
-                    generateCoords();
+                    if(randomCoords)
+                        generateRandomCoords();
+                    else if (continousCoords)
+                        updateCoords();
                     enviarPaqueteUDP(new PaqueteIteracion(this.id, this.coords[0], this.coords[1]));
                     latencia_iteracion_inicio = System.nanoTime();
                     enviado = true;
@@ -375,9 +381,16 @@ public class Cliente implements Runnable {
         System.out.println("Cliente " + this.id + " desactivo y recursos liberados.");
     }
     
-    private void generateCoords() {
-        coords[0] = GeneradorFloats.nextFloat();
-        coords[1] = GeneradorFloats.nextFloat();
+    private void generateRandomCoords() {
+        coords[0] = (float)Math.random();
+        coords[1] = (float)Math.random();
+    }
+    
+    private void updateCoords() {
+        coords[0] += coords_step * (Math.random() < 0.5 ? -1 : 1);
+        coords[1] += coords_step * (Math.random() < 0.5 ? -1 : 1);
+        coords[0] = Math.max(0, Math.min(coords[0], 1));
+        coords[1] = Math.max(0, Math.min(coords[1], 1));
     }
 }
 
