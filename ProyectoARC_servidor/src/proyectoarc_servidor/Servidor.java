@@ -301,4 +301,26 @@ public class Servidor {
 
         return latenciaTotal / count;
     }
+
+    public int getCantidadClientes() {
+        return ocupacion.cardinality();
+    }
+
+    public int getTamMaxGrupo() {
+        return tam_max_grupo;
+    }
+
+    public ArrayList<Integer> getOcupacion() {
+        ArrayList<Integer> clientes = new ArrayList<>();
+        if (tam_max_grupo <= 0 || ocupacion.isEmpty()) {
+            return clientes;
+        }
+
+        int limite = ocupacion.length();
+        for (int inicio = 0; inicio < limite; inicio += tam_max_grupo) {
+            int fin = Math.min(inicio + tam_max_grupo, limite);
+            clientes.add(ocupacion.get(inicio, fin).cardinality());
+        }
+        return clientes;
+    }
 }

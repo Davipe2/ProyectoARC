@@ -1,0 +1,64 @@
+package ui;
+
+import java.awt.BasicStroke;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import proyectoarc_servidor.Servidor;
+
+public class ServerInfoPanel extends ModulePanel {
+
+    private final Servidor server;
+
+    public ServerInfoPanel(Servidor server) {
+        super("SERVER.INFO");
+        this.server = server;
+    }
+
+    @Override
+    protected ModulePanel copyState() {
+        return new ServerInfoPanel(this.server);
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+
+        Rectangle content = getContentBounds();
+        if (content.width <= 8 || content.height <= 8) {
+            return;
+        }
+
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setFont(Palette.FONT_BODY);
+            FontMetrics fm = g2.getFontMetrics();
+            int lineH = fm.getHeight() + 4;
+
+            int clientes = (server != null) ? server.getCantidadClientes() : 0;
+            int maxGrupo = (server != null) ? server.getTamMaxGrupo() : 0;
+            List<Integer> grupos = (server != null) ? server.getOcupacion() : Collections.emptyList();
+
+            int x = content.x;
+            int y = content.y + fm.getAscent();
+
+            g2.setColor(Palette.AMBER_PRIMARY);
+            g2.drawString(String.format("CLIENTS : %d", clientes), x, y);
+            y += lineH;
+
+            g2.drawString(String.format("GRP MAX : %d", maxGrupo), x, y);
+            y += lineH;
+
+            g2.drawString(String.format("GROUPS  : %d", grupos.size()), x, y);
+            y += lineH + 4;
+        } finally {
+            g2.dispose();
+        }
+    }
+}

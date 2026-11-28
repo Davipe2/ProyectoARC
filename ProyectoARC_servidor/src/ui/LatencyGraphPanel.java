@@ -165,10 +165,10 @@ public class LatencyGraphPanel extends ModulePanel {
             }
 
             // Lectura actual alineada a la derecha de la línea de tiempo
-            String readout = String.format("AVG: %.2f ms  |  %ds", current, samples.length * SAMPLE_PERIOD_SECONDS);
+            /*String readout = String.format("AVG: %.2f ms  |  %ds", current, samples.length * SAMPLE_PERIOD_SECONDS);
             int readoutX = Math.max(plotX, plotX + maxPlotW - fm.stringWidth(readout));
             g2.setColor(Palette.AMBER_PRIMARY);
-            g2.drawString(readout, readoutX, timeY);
+            g2.drawString(readout, readoutX, timeY);*/
         } finally {
             g2.dispose();
         }

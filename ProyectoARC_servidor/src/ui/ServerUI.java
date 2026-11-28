@@ -28,14 +28,16 @@ public class ServerUI extends JFrame {
     public enum ModuleType {
         EVENT_STREAM,
         LATENCY_GRAPH,
+        SERVER_INFO,
+        HEX_CLUSTER
     }
 
     private Servidor server;
 
     private final Timer refreshTimer;
-    private final Timer sampleTimer;;
-    public static final int SAMPLE_INTERVAL_MS = 1000;
-    public static final int UI_REFRESH_MS = 1000;
+    private final Timer sampleTimer;
+    public static final int SAMPLE_INTERVAL_MS = 250;
+    public static final int UI_REFRESH_MS = 250;
 
     private static final String CMD_PREFIX = " >> ";
 
@@ -192,9 +194,9 @@ public class ServerUI extends JFrame {
     private void initDefaultSlots() {
         mainSlot.setView(new ModulePanel("SECTOR.MAP"));
         botSlot.setView(new EventPanel());
-        side1Slot.setView(new LatencyGraphPanel(server));
-        side2Slot.setView(new ModulePanel("GROUP.MATRIX"));
-        side3Slot.setView(new ModulePanel("TARGET.PROBE"));
+        side1Slot.setView(new ServerInfoPanel(server));
+        side2Slot.setView(new LatencyGraphPanel(server));
+        side3Slot.setView(new GroupGridPanel(server));
     }
 
     public void setSlotView(SlotType slot, ModulePanel panel) {
@@ -237,6 +239,8 @@ public class ServerUI extends JFrame {
         return switch (module) {
             case EVENT_STREAM -> new EventPanel();
             case LATENCY_GRAPH -> new LatencyGraphPanel(server);
+            case SERVER_INFO -> new ServerInfoPanel(server);
+            case HEX_CLUSTER -> new GroupGridPanel(server);
         };
     }
 
