@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
+import java.util.Random;
 
 // Imports para TCP
 import java.net.Socket;
@@ -27,6 +28,7 @@ public class Cliente implements Runnable {
     private int respuestas;
     private float latencia_total;
     private float[] coords = new float[2];
+    private final Random GeneradorFloats = new Random();
     
     private boolean enviar_latencia_por_iteracion = true;
     
@@ -215,7 +217,9 @@ public class Cliente implements Runnable {
                 }
                 
                 if(!enviado && iteraciones != 0) {
+                    generateCoords();
                     enviarPaqueteUDP(new PaqueteIteracion(this.id, this.coords[0], this.coords[1]));
+                    latencia_iteracion_inicio = System.nanoTime();
                     enviado = true;
                     if (!tiempo) {
                         latencia_inicio = System.nanoTime();
@@ -235,7 +239,6 @@ public class Cliente implements Runnable {
                             PaqueteIteracion iter = new PaqueteIteracion();
                             iter.LeerDe(bufferDecodificador);
                             // Procesar coordenadas del vecino y enviar ACK de vuelta si procede
-                            latencia_iteracion_inicio = System.nanoTime();
                             enviarPaqueteUDP(new PaqueteRespuestaIteracion(iter.id_origen));
                             break;
                         }
@@ -370,6 +373,11 @@ public class Cliente implements Runnable {
             }
         } catch (IOException ignored) {}
         System.out.println("Cliente " + this.id + " desactivo y recursos liberados.");
+    }
+    
+    private void generateCoords() {
+        coords[0] = GeneradorFloats.nextFloat();
+        coords[1] = GeneradorFloats.nextFloat();
     }
 }
 

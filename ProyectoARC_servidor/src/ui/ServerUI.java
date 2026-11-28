@@ -29,7 +29,10 @@ public class ServerUI extends JFrame {
         EVENT_STREAM,
         LATENCY_GRAPH,
         SERVER_INFO,
-        HEX_CLUSTER
+        GROUP_GRID,
+        VIEW_LINE,
+        VIEW_POLAR,
+        VIEW_CLUSTER
     }
 
     private Servidor server;
@@ -192,7 +195,7 @@ public class ServerUI extends JFrame {
     }
 
     private void initDefaultSlots() {
-        mainSlot.setView(new ModulePanel("SECTOR.MAP"));
+        mainSlot.setView(new ViewLinePanel(server));
         botSlot.setView(new EventPanel());
         side1Slot.setView(new ServerInfoPanel(server));
         side2Slot.setView(new LatencyGraphPanel(server));
@@ -240,7 +243,10 @@ public class ServerUI extends JFrame {
             case EVENT_STREAM -> new EventPanel();
             case LATENCY_GRAPH -> new LatencyGraphPanel(server);
             case SERVER_INFO -> new ServerInfoPanel(server);
-            case HEX_CLUSTER -> new GroupGridPanel(server);
+            case GROUP_GRID -> new GroupGridPanel(server);
+            case VIEW_LINE -> new ViewLinePanel(server);
+            case VIEW_POLAR -> new ViewPolarPanel(server);
+            case VIEW_CLUSTER -> new ViewClusterPanel(server);
         };
     }
 

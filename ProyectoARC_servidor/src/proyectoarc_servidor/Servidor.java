@@ -27,6 +27,7 @@ public class Servidor {
     private int latenciasRecibidas = 0;
     private boolean activo;
 
+    private final ArrayList<float[]> coordsClientes = new ArrayList<>();
     private final float[] latencias = new float[100];
     private int latenciasIndex = 0;
     private int count = 0; // Cuántas muestras válidas llevas (de 0 a 100)
@@ -127,6 +128,7 @@ public class Servidor {
                             if(i != iter.id_origen && ocupacion.get(i))
                                 sesiones.get(i).enviarPaqueteUDP(iter, bufferUDPSalida, socketUDP);
                         }
+                        actualizarCoordenadas(iter.id_origen, iter.coords);
                     }
                     case RESPUESTA_ITERACION -> {
                         PaqueteRespuestaIteracion ack = new PaqueteRespuestaIteracion();
@@ -322,5 +324,19 @@ public class Servidor {
             clientes.add(ocupacion.get(inicio, fin).cardinality());
         }
         return clientes;
+        
     }
+
+    public void actualizarCoordenadas(int idCliente, float[] coords) {
+        while (coordsClientes.size() <= idCliente) {
+            coordsClientes.add(null);
+        }
+
+        coordsClientes.set(idCliente, coords);
+    }
+
+    public ArrayList<float[]> getCoordsClientes() {
+        return coordsClientes;
+    }
+
 }
