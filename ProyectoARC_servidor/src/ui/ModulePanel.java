@@ -45,6 +45,12 @@ class ModulePanel extends JPanel {
         return new Rectangle(x, y, cw, ch);
     }
 
+    public void onSampleTick() {}
+
+    public void onUiTick() {
+        repaint();
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);

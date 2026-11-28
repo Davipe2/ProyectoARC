@@ -1,6 +1,7 @@
 package ui;
 
 import proyectoarc_servidor.Servidor;
+import ui.ServerUI.SlotType;
 import proyectoarc_servidor.EventHandler;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -30,8 +31,14 @@ public class ServerUI extends JFrame {
     }
 
     private Servidor server;
+
     private final Timer refreshTimer;
+    private final Timer sampleTimer;;
+    public static final int SAMPLE_INTERVAL_MS = 1000;
+    public static final int UI_REFRESH_MS = 1000;
+
     private static final String CMD_PREFIX = " >> ";
+
     private final JPanel rootPanel = new JPanel(null);
     private final Slot mainSlot = new Slot();
     private final Slot botSlot = new Slot();
@@ -68,13 +75,25 @@ public class ServerUI extends JFrame {
 
         layoutModules();
 
-        refreshTimer = new Timer(1000, e -> {
+        // Timer for sampling 
+        sampleTimer = new Timer(SAMPLE_INTERVAL_MS, e -> {
             for (SlotType slot : SlotType.values()) {
-                    configureActiveView(slot, LatencyGraphPanel.class, LatencyGraphPanel::recordSample);
+                configureActiveView(slot, LatencyGraphPanel.class, LatencyGraphPanel::recordSample);
+            }
+        });
+        sampleTimer.setInitialDelay(SAMPLE_INTERVAL_MS);
+        sampleTimer.start();
+
+        // Timer for UI refresh
+        refreshTimer = new Timer(UI_REFRESH_MS, e -> {
+            for (SlotType slot : SlotType.values()) {
+                ModulePanel active = getSlotView(slot);
+                if (active != null) {
+                    active.onUiTick();
                 }
-                repaintActiveViews();
-            });
-        refreshTimer.setInitialDelay(1000);
+            }
+        });
+        refreshTimer.setInitialDelay(UI_REFRESH_MS);
         refreshTimer.start();
 
         rootPanel.addComponentListener(new ComponentAdapter() {
