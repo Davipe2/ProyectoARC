@@ -2,6 +2,8 @@ package proyectoarc_servidor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.EnumSet;
 
 public final class EventHandler {
 
@@ -10,10 +12,19 @@ public final class EventHandler {
     private static String[] buffer = new String[DEFAULT_CAPACITY];
     private static int nextIndex = 0;
     private static int count = 0;
-    private static boolean udpFiltering = false;
-
+    private static Set<Tag> enabledTags = EnumSet.allOf(Tag.class);
+    
     private EventHandler() {}
-
+    public static enum Tag {
+        CMD,
+        ERR,
+        UDP_IT,
+        UDP_ACK,
+        TCP_LAT,
+        TCP_REG,
+        TCP_DSC,
+        TCP_GRP
+    }
     public static synchronized void append(String message) {
         if (message == null) {
             return;
@@ -25,6 +36,20 @@ public final class EventHandler {
         }
     }
 
+  ;
+
+    public static void enable(String s) {
+        enabledTags.add(Tag.valueOf(s));
+    }
+
+    public static void disable(String s) {
+        enabledTags.remove(Tag.valueOf(s));
+    }
+
+    public static boolean  accepts(String s) {
+        return enabledTags.contains(Tag.valueOf(s));
+    }
+    
     public static synchronized List<String> readAll() {
         return read(count);
     }
@@ -66,11 +91,7 @@ public final class EventHandler {
         }
         return result;
     }
-
-    public static synchronized boolean getUDPFiltering() {
-        return udpFiltering;
-    }
-
+    
     public static synchronized void clear() {
         buffer = new String[buffer.length];
         nextIndex = 0;

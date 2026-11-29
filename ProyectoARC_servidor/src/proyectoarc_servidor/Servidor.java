@@ -61,6 +61,11 @@ public class Servidor {
         n= _n;
         v = _v;
         tam_max_grupo = _v;
+        
+        //Filtros
+        EventHandler.disable("UDP_IT");
+        EventHandler.disable("UDP_ACK");
+        EventHandler.disable("TCP_LAT");
     }
     
     /*
@@ -122,7 +127,7 @@ public class Servidor {
                         int inicio = (iter.id_origen & ~(tam_max_grupo - 1));
                         
                         //System.out.println("Recibido de: " + iter.id_origen + " enviando a su grupo");
-                        if(EventHandler.getUDPFiltering())
+                        if(EventHandler.accepts("UDP_IT"))
                             EventHandler.append("[UDP][IT] Received iteration from client " + iter.id_origen + ", redirecting to group members");
                         for (int i = inicio; i < inicio + tam_max_grupo; i++) {
                             if(i != iter.id_origen && ocupacion.get(i))
@@ -134,7 +139,7 @@ public class Servidor {
                         PaqueteRespuestaIteracion ack = new PaqueteRespuestaIteracion();
                         ack.LeerDe(bufferDecodificador);
                         // Reenvio de ack
-                        if(EventHandler.getUDPFiltering())
+                        if(EventHandler.accepts("UDP_ACK"))
                             EventHandler.append("[UDP][ACK] Sending iteration acknowledgment to client " + ack.id_destino);
                         sesiones.get(ack.id_destino).enviarPaqueteUDP(ack, bufferUDPSalida, socketUDP);
                     }
@@ -179,7 +184,8 @@ public class Servidor {
                         
                         ocupacion.set(idAsignada);
 
-                        EventHandler.append("[TCP] Registered client ID " + idAsignada);
+                        if(EventHandler.accepts("TCP_REG"))
+                            EventHandler.append("[TCP][REG] Registered client ID " + idAsignada);
 
                         // Responde inmediatamente con la confirmación de acceso
                         PaqueteRespuestaAcceso respuesta = new PaqueteRespuestaAcceso(
@@ -237,7 +243,9 @@ public class Servidor {
                                     case LATENCIA -> {
                                         PaqueteLatencia lat = new PaqueteLatencia();
                                         lat.LeerDe(bufferEntrada);
-                                        EventHandler.append("[TCP][LAT] Latency from client " + lat.id_origen + ": " + lat.latencia);
+                                        
+                                        if(EventHandler.accepts("TCP_LAT"))
+                                            EventHandler.append("[TCP][LAT] Latency from client " + lat.id_origen + ": " + lat.latencia);
                                         //latencia_total += lat.latencia;
                                         addLatencia(lat.latencia);
                                         //latenciasRecibidas++;

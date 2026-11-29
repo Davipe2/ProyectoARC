@@ -12,6 +12,7 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import javax.swing.text.html.HTML.Tag;
 import javax.swing.Timer;
 import java.util.ArrayList;
 import java.util.List;
@@ -357,6 +358,17 @@ public class ServerUI extends JFrame {
                 break;
             case "clear":
                 EventHandler.clear();
+                break;
+            case "filter":
+                if (args.size() < 3) {
+                    EventHandler.append("[CMD][ERR] Usage: filter <event> <on/off>");
+                    break;
+                }
+                if (args.get(2).equalsIgnoreCase("off")) {
+                    EventHandler.disable(args.get(1).toUpperCase().replace('.', '_'));
+                } else {
+                    EventHandler.enable(args.get(1).toUpperCase().replace('.', '_'));
+                }
                 break;
             case "exit":
                 System.exit(0);
