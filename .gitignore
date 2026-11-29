@@ -1,0 +1,9 @@
+# Compilados Java
+*.class
+
+# NetBeans/Ant
+**/build/
+**/dist/
+
+# Logs
+*.log
