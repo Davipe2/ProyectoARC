@@ -355,7 +355,26 @@ public class ServerUI extends JFrame {
                 }
                 break;
             case "help":
-                // Handle help command
+                String modulesString = "";
+                String slotsString = "";
+                EventHandler.append("[CMD] Available commands:");
+                EventHandler.append("[CMD] show <module> <slot> - Show a module in a slot");
+                EventHandler.append("[CMD] swap <slot> <slot> - Swap two slots");
+                EventHandler.append("[CMD] copy <slot> <slot> - Copy a module from one slot to another");
+                EventHandler.append("[CMD] help - Show this help message");
+                EventHandler.append("[CMD] clear - Clear the event log");
+                EventHandler.append("[CMD] filter <event> <on/off> - Filter events by type");
+                EventHandler.append("[CMD] exit - Exit the application");
+                EventHandler.append("[CMD] Available slots:");
+                for (SlotType slot : SlotType.values()) {
+                    slotsString += slot.name() + " ";
+                }
+                EventHandler.append("[CMD]   " + slotsString.trim());
+                EventHandler.append("[CMD] Available modules:");
+                for (ModuleType module : ModuleType.values()) {
+                    modulesString += module.name() + " ";
+                }
+                EventHandler.append("[CMD]   " + modulesString.trim());
                 break;
             case "clear":
                 EventHandler.clear();
