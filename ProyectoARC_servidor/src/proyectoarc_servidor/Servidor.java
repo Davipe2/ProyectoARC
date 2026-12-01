@@ -91,7 +91,7 @@ public class Servidor {
 
                         int grupo = iter.id_origen / tam_max_grupo;
                         int inicio = grupo * tam_max_grupo;
-                        int fin = Math.min(inicio + tam_max_grupo, sesiones.capacidadActual());
+                        int fin = Math.min(inicio + tam_max_grupo, sesiones.getCapacidadActual());
 
                         if (EventHandler.accepts("UDP_IT")) {
                             EventHandler.append("[UDP][IT] Received iteration from client " + iter.id_origen + ", redirecting to group members");
@@ -105,7 +105,7 @@ public class Servidor {
                         }
 
                         if (iter.coords != null && iter.coords.length >= 2) {
-                            sesiones.actualizarCoords(iter.id_origen, iter.coords[0], iter.coords[1]);
+                            sesiones.setCoords(iter.id_origen, iter.coords[0], iter.coords[1]);
                         }
                     }
                     case RESPUESTA_ITERACION -> {
@@ -150,7 +150,7 @@ public class Servidor {
                         solicitud.LeerDe(bufferEntrada);
 
                         int idAsignada = sesiones.siguienteIdLibreDesde(solicitud.id_grupo * tam_max_grupo);
-                        sesiones.registrarOActualizar(
+                        sesiones.registrar(
                             idAsignada,
                             nuevoSocket,
                             solicitud.puerto_udp_cliente,
@@ -180,8 +180,8 @@ public class Servidor {
             }
 
             try {
-                if (!inicioSimulacion && sesiones.totalOcupados() >= n) {
-                    int maxId = sesiones.maxIdRegistrado();
+                if (!inicioSimulacion && sesiones.getTotalOcupados() >= n) {
+                    int maxId = sesiones.getMaxIdRegistrado();
                     Socket[] sockets = sesiones.referenciaSocketsTCP();
                     PaqueteInicioSimulacion inicioMsg = new PaqueteInicioSimulacion(this.tam_max_grupo);
                     for (int i = 0; i <= maxId; i++) {
@@ -201,7 +201,7 @@ public class Servidor {
         try {
             while (activo) {
                 Socket[] sockets = sesiones.referenciaSocketsTCP();
-                int maxId = sesiones.maxIdRegistrado();
+                int maxId = sesiones.getMaxIdRegistrado();
 
                 for (int id = 0; id <= maxId; id++) {
                     Socket socketTCP = sockets[id];
@@ -228,7 +228,7 @@ public class Servidor {
                                         if (EventHandler.accepts("TCP_LAT")) {
                                             EventHandler.append("[TCP][LAT] Latency from client " + lat.id_origen + ": " + lat.latencia);
                                         }
-                                        sesiones.actualizarLatencia(lat.id_origen, lat.latencia);
+                                        sesiones.setLatencia(lat.id_origen, lat.latencia);
                                     }
                                     case CIERRE_SESION -> {
                                         //PaqueteCierreSesion cierre = new PaqueteCierreSesion();
@@ -259,10 +259,10 @@ public class Servidor {
     }
 
     public float getLatenciaMedia() {
-        float[] lats = sesiones.referenciaLatencias();
+        float[] lats = sesiones.getLatencias();
         Socket[] sockets = sesiones.referenciaSocketsTCP();
-        int maxId = sesiones.maxIdRegistrado();
-        int activos = sesiones.totalOcupados();
+        int maxId = sesiones.getMaxIdRegistrado();
+        int activos = sesiones.getTotalOcupados();
 
         if (activos == 0 || maxId < 0) {
             return 0.0f;
@@ -278,12 +278,12 @@ public class Servidor {
     }
 
     public float getLatenciaMediaGrupo(int grupo) {
-        int tamGrupo = sesiones.obtenerTamGrupo(grupo);
+        int tamGrupo = sesiones.getTamGrupo(grupo);
         if (tamGrupo == 0) {
             return 0.0f;
         }
 
-        float[] lats = sesiones.referenciaLatencias();
+        float[] lats = sesiones.getLatencias();
         Socket[] sockets = sesiones.referenciaSocketsTCP();
         int inicio = grupo * tam_max_grupo;
         int fin = Math.min(inicio + tam_max_grupo, lats.length);
@@ -298,7 +298,7 @@ public class Servidor {
     }
 
     public int getCantidadClientes() {
-        return sesiones.totalOcupados();
+        return sesiones.getTotalOcupados();
     }
 
     public int getTamMaxGrupo() {
@@ -306,10 +306,10 @@ public class Servidor {
     }
 
     public ArrayList<Integer> getOcupacion() {
-        int grupos = sesiones.numGruposActivos();
+        int grupos = sesiones.getNumGruposActivos();
         ArrayList<Integer> ocupacionGrupos = new ArrayList<>(grupos);
         for (int g = 0; g < grupos; g++) {
-            ocupacionGrupos.add(sesiones.obtenerTamGrupo(g));
+            ocupacionGrupos.add(sesiones.getTamGrupo(g));
         }
         return ocupacionGrupos;
     }

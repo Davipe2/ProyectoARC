@@ -66,18 +66,14 @@ public class SesionesCliente {
         }
     }
 
-    public void registrarOActualizar(int id, Socket socketTCP, int puertoUDP, float x, float y, float latencia) {
+    public void registrar(int id, Socket socketTCP, int puertoUDP, float x, float y, float latencia) {
         asegurarCapacidadId(id);
         int grupo = id / tamMaxGrupo;
-        boolean estabaLibre = (socketsTCP[id] == null);
-        if (estabaLibre && socketTCP != null) {
-            ocupadosPorGrupo[grupo]++;
-            totalOcupados++;
-        } else if (!estabaLibre && socketTCP == null) {
-            ocupadosPorGrupo[grupo]--;
-            totalOcupados--;
-        }
-        if (socketTCP != null && id > maxIdRegistrado) {
+
+        ocupadosPorGrupo[grupo]++;
+        totalOcupados++;
+
+        if (id > maxIdRegistrado) {
             maxIdRegistrado = id;
         }
         socketsTCP[id] = socketTCP;
@@ -87,14 +83,14 @@ public class SesionesCliente {
         latencias[id] = latencia;
     }
 
-    public void actualizarCoords(int id, float x, float y) {
+    public void setCoords(int id, float x, float y) {
         if (id >= 0 && id < socketsTCP.length && socketsTCP[id] != null) {
             coordX[id] = x;
             coordY[id] = y;
         }
     }
 
-    public void actualizarLatencia(int id, float latencia) {
+    public void setLatencia(int id, float latencia) {
         if (id >= 0 && id < socketsTCP.length && socketsTCP[id] != null) {
             latencias[id] = latencia;
         }
@@ -113,23 +109,19 @@ public class SesionesCliente {
         }
     }
 
-    public int obtenerTamGrupo(int grupo) {
+    public int getTamGrupo(int grupo) {
         if (grupo < 0 || grupo >= ocupadosPorGrupo.length) {
             return 0;
         }
         return ocupadosPorGrupo[grupo];
     }
 
-    public int grupoDeId(int id) {
+    public int getGrupo(int id) {
         return id / tamMaxGrupo;
     }
 
-    public int capacidadActual() {
+    public int getCapacidadActual() {
         return socketsTCP.length;
-    }
-
-    public boolean estaOcupado(int id) {
-        return id >= 0 && id < socketsTCP.length && socketsTCP[id] != null;
     }
 
     // Referencias directas para iterar fuera del bucle en pantallas o cálculos
@@ -137,15 +129,15 @@ public class SesionesCliente {
         return socketsTCP;
     }
 
-    public float[] referenciaCoordX() {
+    public float[] getCoordX() {
         return coordX;
     }
 
-    public float[] referenciaCoordY() {
+    public float[] getCoordY() {
         return coordY;
     }
 
-    public float[] referenciaLatencias() {
+    public float[] getLatencias() {
         return latencias;
     }
 
@@ -186,15 +178,15 @@ public class SesionesCliente {
         socketUDP.send(datagrama);
     }
 
-    public int totalOcupados() {
+    public int getTotalOcupados() {
         return totalOcupados;
     }
 
-    public int maxIdRegistrado() {
+    public int getMaxIdRegistrado() {
         return maxIdRegistrado;
     }
 
-    public int numGruposActivos() {
+    public int getNumGruposActivos() {
         if (maxIdRegistrado < 0) return 0;
         return (maxIdRegistrado / tamMaxGrupo) + 1;
     }

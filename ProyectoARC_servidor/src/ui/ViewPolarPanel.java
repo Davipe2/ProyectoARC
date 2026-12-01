@@ -68,7 +68,7 @@ public class ViewPolarPanel extends ModulePanel {
     }
 
     private int resolveGroupCount(SesionesCliente sesiones, int tamMaxGrupo, int maxId) {
-        int groupsFromSesiones = (sesiones != null) ? sesiones.numGruposActivos() : 0;
+        int groupsFromSesiones = (sesiones != null) ? sesiones.getNumGruposActivos() : 0;
         int groupsFromMaxId = (maxId >= 0)
             ? (maxId / Math.max(1, tamMaxGrupo)) + 1
             : 1;
@@ -146,8 +146,8 @@ public class ViewPolarPanel extends ModulePanel {
         );
 
         Socket[] sockets = sesiones.referenciaSocketsTCP();
-        float[] xs = sesiones.referenciaCoordX();
-        int maxId = Math.min(sesiones.maxIdRegistrado(), Math.min(sockets.length, xs.length) - 1);
+        float[] xs = sesiones.getCoordX();
+        int maxId = Math.min(sesiones.getMaxIdRegistrado(), Math.min(sockets.length, xs.length) - 1);
         if (maxId < 0) {
             return -1;
         }
@@ -210,9 +210,9 @@ public class ViewPolarPanel extends ModulePanel {
             int tamMaxGrupo = (server != null) ? Math.max(1, server.getTamMaxGrupo()) : 1;
 
             Socket[] sockets = (sesiones != null) ? sesiones.referenciaSocketsTCP() : null;
-            float[] xs = (sesiones != null) ? sesiones.referenciaCoordX() : null;
+            float[] xs = (sesiones != null) ? sesiones.getCoordX() : null;
             int maxId = (sesiones != null && sockets != null && xs != null)
-                ? Math.min(sesiones.maxIdRegistrado(), Math.min(sockets.length, xs.length) - 1)
+                ? Math.min(sesiones.getMaxIdRegistrado(), Math.min(sockets.length, xs.length) - 1)
                 : -1;
 
             int groupCount = resolveGroupCount(sesiones, tamMaxGrupo, maxId);
