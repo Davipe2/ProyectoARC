@@ -8,34 +8,63 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Locale;
 import proyectoarc_servidor.Servidor;
 
 public class LatencyGraphPanel extends ModulePanel {
 
-    private static final int SAMPLE_PERIOD_SECONDS = 1;
-    private static final int MAX_SAMPLES = 120; // 120 s = 2 min a 1 muestra/seg
-    private static final int AXIS_PAD_LEFT = 44;
+    private static final int DEFAULT_SAMPLE_PERIOD_MS = 1000;
+    private static final int DEFAULT_MAX_SAMPLES = 120;
+    private static final int AXIS_PAD_LEFT = 46;
     private static final int AXIS_PAD_BOTTOM = 22;
-    private static final int AXIS_PAD_TOP = 12;
+    private static final int AXIS_PAD_TOP = 18;
     private static final int AXIS_PAD_RIGHT = 12;
 
     private final Servidor servidor;
-    private final Deque<Float> history = new ArrayDeque<>(MAX_SAMPLES);
+    private final int samplePeriodMs;
+    private final int maxSamples;
+    private final Deque<Float> history;
 
     public LatencyGraphPanel(Servidor servidor) {
+        this(servidor, DEFAULT_SAMPLE_PERIOD_MS, DEFAULT_MAX_SAMPLES);
+    }
+
+    public LatencyGraphPanel(Servidor servidor, int samplePeriodMs, int maxSamples) {
         super("LATENCY.GRAPH");
+        if (samplePeriodMs <= 0) {
+            throw new IllegalArgumentException("samplePeriodMs debe ser > 0: " + samplePeriodMs);
+        }
+        if (maxSamples < 2) {
+            throw new IllegalArgumentException("maxSamples debe ser >= 2: " + maxSamples);
+        }
         this.servidor = servidor;
+        this.samplePeriodMs = samplePeriodMs;
+        this.maxSamples = maxSamples;
+        this.history = new ArrayDeque<>(maxSamples);
         recordSample();
     }
 
-    private LatencyGraphPanel(Servidor servidor, Deque<Float> initialHistory) {
+    private LatencyGraphPanel(Servidor servidor, int samplePeriodMs, int maxSamples, Deque<Float> initialHistory) {
         super("LATENCY.GRAPH");
         this.servidor = servidor;
+        this.samplePeriodMs = samplePeriodMs;
+        this.maxSamples = maxSamples;
+        this.history = new ArrayDeque<>(maxSamples);
         if (initialHistory != null) {
             for (Float val : initialHistory) {
-                pushSample(val);
+                if (val != null) {
+                    pushSample(val);
+                }
             }
         }
+    }
+
+    public int getSamplePeriodMs() {
+        return samplePeriodMs;
+    }
+
+    public int getMaxSamples() {
+        return maxSamples;
     }
 
     public void recordSample() {
@@ -43,7 +72,7 @@ public class LatencyGraphPanel extends ModulePanel {
     }
 
     private void pushSample(float latency) {
-        if (history.size() >= MAX_SAMPLES) {
+        if (history.size() >= maxSamples) {
             history.pollFirst();
         }
         history.addLast(latency);
@@ -57,9 +86,62 @@ public class LatencyGraphPanel extends ModulePanel {
         return (Float.isFinite(value) && value >= 0.0f) ? value : 0.0f;
     }
 
+    private String formatElapsedSeconds(double secondsAgo) {
+        if (Math.abs(secondsAgo) < 0.05) {
+            return "0s";
+        }
+        if (Math.abs(secondsAgo) < 10.0 && Math.abs((secondsAgo * 10.0) % 10.0) > 0.05) {
+            return String.format(Locale.US, "%.1fs", -secondsAgo);
+        }
+        return String.format(Locale.US, "%.0fs", -secondsAgo);
+    }
+
+    private float[] computeVerticalBounds(float[] samples, int count, float current) {
+        float minVal = current;
+        float maxVal = current;
+        double sum = current;
+        int n = 1;
+
+        for (int i = 0; i < count; i++) {
+            float v = samples[i];
+            if (v < minVal) {
+                minVal = v;
+            }
+            if (v > maxVal) {
+                maxVal = v;
+            }
+            sum += v;
+            n++;
+        }
+
+        double mean = sum / n;
+        double span = maxVal - minVal;
+        double minCenteredSpan = Math.max(2.0, Math.abs(mean) * 0.25);
+
+        if (span < minCenteredSpan) {
+            double halfBand = minCenteredSpan * 0.5;
+            double low = Math.max(0.0, mean - halfBand);
+            double high = low + halfBand * 2.0;
+            return new float[]{(float) low, (float) high};
+        }
+
+        double pad = span * 0.15;
+        double low = Math.max(0.0, minVal - pad * 0.5);
+        double high = maxVal + pad * 0.5;
+        if (high <= low) {
+            high = low + 1.0;
+        }
+        return new float[]{(float) low, (float) high};
+    }
+
     @Override
     protected ModulePanel copyState() {
-        return new LatencyGraphPanel(this.servidor, new ArrayDeque<>(this.history));
+        return new LatencyGraphPanel(
+            this.servidor,
+            this.samplePeriodMs,
+            this.maxSamples,
+            new ArrayDeque<>(this.history)
+        );
     }
 
     @Override
@@ -85,18 +167,19 @@ public class LatencyGraphPanel extends ModulePanel {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
-            Float[] samples = history.toArray(new Float[0]);
-            float current = readLatency();
-            float maxVal = 10.0f;
-            for (float v : samples) {
-                if (v > maxVal) {
-                    maxVal = v;
+            float[] samples = new float[history.size()];
+            int count = 0;
+            for (Float val : history) {
+                if (val != null && Float.isFinite(val) && val >= 0.0f) {
+                    samples[count++] = val;
                 }
             }
-            if (current > maxVal) {
-                maxVal = current;
-            }
-            maxVal *= 1.15f;
+
+            float current = readLatency();
+            float[] bounds = computeVerticalBounds(samples, count, current);
+            float minVal = bounds[0];
+            float maxVal = bounds[1];
+            float valueSpan = Math.max(0.0001f, maxVal - minVal);
 
             g2.setFont(Palette.FONT_BODY);
             FontMetrics fm = g2.getFontMetrics();
@@ -111,20 +194,24 @@ public class LatencyGraphPanel extends ModulePanel {
                 g2.setStroke(new BasicStroke(1f));
                 g2.drawLine(plotX, y, plotX + maxPlotW, y);
 
-                float labelVal = (float) (ratio * maxVal);
-                String label = String.format("%.0fms", labelVal);
+                float labelVal = minVal + (float) (ratio * valueSpan);
+                String label = (valueSpan < 5.0f)
+                    ? String.format(Locale.US, "%.1fms", labelVal)
+                    : String.format(Locale.US, "%.0fms", labelVal);
                 int labelX = Math.max(content.x, plotX - fm.stringWidth(label) - 6);
                 int labelY = y + fm.getAscent() / 2 - 1;
                 g2.setColor(Palette.AMBER_DIM);
                 g2.drawString(label, labelX, labelY);
             }
 
-            // Eje vertical izquierdo y marcas de tiempo en el eje X
+            // Eje vertical izquierdo y marcas de tiempo fijas de la ventana configurada
             g2.setColor(Palette.AMBER_DIM);
             g2.drawLine(plotX, plotY, plotX, plotY + plotH);
 
-            int totalSeconds = (MAX_SAMPLES - 1) * SAMPLE_PERIOD_SECONDS;
-            int timeTicks = 2; // inicio (-totalSeconds), mitad, fin (0s)
+            int totalIntervals = Math.max(1, maxSamples - 1);
+            double fullWindowSeconds = (totalIntervals * (double) samplePeriodMs) / 1000.0;
+
+            int timeTicks = 2; // inicio fijo (-fullWindowSeconds), mitad, fin (0s)
             int timeY = plotY + plotH + fm.getAscent() + 3;
             for (int t = 0; t <= timeTicks; t++) {
                 double frac = (double) t / timeTicks;
@@ -132,26 +219,25 @@ public class LatencyGraphPanel extends ModulePanel {
                 g2.setColor(Palette.AMBER_DIM);
                 g2.drawLine(tx, plotY + plotH, tx, plotY + plotH + 3);
 
-                int secOffset = -Math.round((float) ((1.0 - frac) * totalSeconds));
-                String tLabel = (secOffset == 0) ? "0s" : secOffset + "s";
+                double secondsAgo = (1.0 - frac) * fullWindowSeconds;
+                String tLabel = formatElapsedSeconds(secondsAgo);
                 int labelOffsetX = (t == 0) ? 0 : (t == timeTicks ? -fm.stringWidth(tLabel) : -fm.stringWidth(tLabel) / 2);
                 g2.drawString(tLabel, tx + labelOffsetX, timeY);
             }
 
-            // Serie temporal anclada a la ventana completa de MAX_SAMPLES
-            if (samples.length >= 2) {
+            // Serie temporal anclada al extremo derecho (0s): las muestras nuevas entran por la derecha
+            // y el tramo izquierdo sin datos queda vacío hasta que se acumulen más muestras
+            if (count >= 2) {
                 g2.setColor(Palette.AMBER_PRIMARY);
                 g2.setStroke(new BasicStroke(2f));
 
-                int startSlot = MAX_SAMPLES - samples.length;
-                int denom = Math.max(1, MAX_SAMPLES - 1);
-
+                int startSlot = Math.max(0, maxSamples - count);
                 int prevX = -1;
                 int prevY = -1;
-                for (int i = 0; i < samples.length; i++) {
+                for (int i = 0; i < count; i++) {
                     int slotIndex = startSlot + i;
-                    double xFrac = (double) slotIndex / denom;
-                    double yFrac = Math.min(1.0, Math.max(0.0, samples[i] / maxVal));
+                    double xFrac = (double) slotIndex / totalIntervals;
+                    double yFrac = Math.min(1.0, Math.max(0.0, (samples[i] - minVal) / valueSpan));
 
                     int px = plotX + (int) Math.round(xFrac * maxPlotW);
                     int py = plotY + plotH - (int) Math.round(yFrac * plotH);
@@ -164,11 +250,12 @@ public class LatencyGraphPanel extends ModulePanel {
                 }
             }
 
-            // Lectura actual alineada a la derecha de la línea de tiempo
-            /*String readout = String.format("AVG: %.2f ms  |  %ds", current, samples.length * SAMPLE_PERIOD_SECONDS);
+
+            String readout = String.format(Locale.US, "AVG:%.1fms | RATE:%dms", current,samplePeriodMs);
             int readoutX = Math.max(plotX, plotX + maxPlotW - fm.stringWidth(readout));
+            int readoutY = Math.max(content.y + fm.getAscent(), plotY - 3);
             g2.setColor(Palette.AMBER_PRIMARY);
-            g2.drawString(readout, readoutX, timeY);*/
+            g2.drawString(readout, readoutX, readoutY);
         } finally {
             g2.dispose();
         }

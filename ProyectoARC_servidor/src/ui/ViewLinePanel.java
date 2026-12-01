@@ -10,9 +10,9 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
 import java.awt.geom.Ellipse2D;
-import java.util.ArrayList;
-import java.util.List;
+import java.net.Socket;
 import proyectoarc_servidor.Servidor;
+import proyectoarc_servidor.SesionesCliente;
 
 public class ViewLinePanel extends ModulePanel {
 
@@ -67,36 +67,13 @@ public class ViewLinePanel extends ModulePanel {
         return copy;
     }
 
-    private ArrayList<float[]> snapshotCoords() {
-        if (server == null) {
-            return new ArrayList<>();
-        }
-        ArrayList<float[]> raw = server.getCoordsClientes();
-        if (raw == null || raw.isEmpty()) {
-            return new ArrayList<>();
-        }
-        synchronized (raw) {
-            ArrayList<float[]> copy = new ArrayList<>(raw.size());
-            for (float[] entry : raw) {
-                copy.add((entry != null && entry.length >= 1) ? new float[]{entry[0]} : null);
-            }
-            return copy;
-        }
-    }
-
-    private int resolveGroupCount(int tamMaxGrupo, int coordsSize) {
-        int groupsFromOcupacion = 0;
-        if (server != null) {
-            List<Integer> ocupacion = server.getOcupacion();
-            if (ocupacion != null && !ocupacion.isEmpty()) {
-                groupsFromOcupacion = ocupacion.size();
-            }
-        }
-        int groupsFromCoords = (coordsSize > 0)
-            ? ((coordsSize - 1) / Math.max(1, tamMaxGrupo)) + 1
+    private int resolveGroupCount(SesionesCliente sesiones, int tamMaxGrupo, int maxId) {
+        int groupsFromSesiones = (sesiones != null) ? sesiones.numGruposActivos() : 0;
+        int groupsFromMaxId = (maxId >= 0)
+            ? (maxId / Math.max(1, tamMaxGrupo)) + 1
             : 1;
 
-        int total = Math.max(1, Math.max(groupsFromOcupacion, groupsFromCoords));
+        int total = Math.max(1, Math.max(groupsFromSesiones, groupsFromMaxId));
         return Math.min(total, MAX_SUPPORTED_GROUPS);
     }
 
@@ -154,6 +131,11 @@ public class ViewLinePanel extends ModulePanel {
         if (server == null) {
             return -1;
         }
+        SesionesCliente sesiones = server.getSesiones();
+        if (sesiones == null) {
+            return -1;
+        }
+
         Rectangle content = getContentBounds();
         if (content.width <= 12 || content.height <= 12) {
             return -1;
@@ -168,22 +150,23 @@ public class ViewLinePanel extends ModulePanel {
             Math.max(8, content.height - footerH)
         );
 
-        ArrayList<float[]> coords = snapshotCoords();
-        if (coords.isEmpty()) {
+        Socket[] sockets = sesiones.referenciaSocketsTCP();
+        float[] xs = sesiones.referenciaCoordX();
+        int maxId = Math.min(sesiones.maxIdRegistrado(), Math.min(sockets.length, xs.length) - 1);
+        if (maxId < 0) {
             return -1;
         }
 
         int tamMaxGrupo = Math.max(1, server.getTamMaxGrupo());
-        int groupCount = resolveGroupCount(tamMaxGrupo, coords.size());
+        int groupCount = resolveGroupCount(sesiones, tamMaxGrupo, maxId);
         LineLayout layout = computeLayout(linesArea, groupCount);
 
         int bestId = -1;
         double hitRadius = Math.max(4.0, layout.baseRadius + 2.0);
         double bestDistSq = hitRadius * hitRadius;
 
-        for (int id = 0; id < coords.size(); id++) {
-            float[] par = coords.get(id);
-            if (par == null) {
+        for (int id = 0; id <= maxId; id++) {
+            if (sockets[id] == null) {
                 continue;
             }
             int g = clientGroupIndex(id, tamMaxGrupo, groupCount);
@@ -191,7 +174,7 @@ public class ViewLinePanel extends ModulePanel {
                 continue;
             }
             double cy = lineCenterY(layout, g);
-            double cx = pointX(layout, par[0]);
+            double cx = pointX(layout, xs[id]);
             double dx = px - cx;
             double dy = py - cy;
             double distSq = dx * dx + dy * dy;
@@ -228,9 +211,16 @@ public class ViewLinePanel extends ModulePanel {
                 Math.max(8, content.height - footerH)
             );
 
+            SesionesCliente sesiones = (server != null) ? server.getSesiones() : null;
             int tamMaxGrupo = (server != null) ? Math.max(1, server.getTamMaxGrupo()) : 1;
-            ArrayList<float[]> coords = snapshotCoords();
-            int groupCount = resolveGroupCount(tamMaxGrupo, coords.size());
+
+            Socket[] sockets = (sesiones != null) ? sesiones.referenciaSocketsTCP() : null;
+            float[] xs = (sesiones != null) ? sesiones.referenciaCoordX() : null;
+            int maxId = (sesiones != null && sockets != null && xs != null)
+                ? Math.min(sesiones.maxIdRegistrado(), Math.min(sockets.length, xs.length) - 1)
+                : -1;
+
+            int groupCount = resolveGroupCount(sesiones, tamMaxGrupo, maxId);
             LineLayout layout = computeLayout(linesArea, groupCount);
 
             float lineStroke = (layout.rowHeight < 4.0) ? 0.65f : 1.0f;
@@ -245,45 +235,49 @@ public class ViewLinePanel extends ModulePanel {
             int activeClients = 0;
             Ellipse2D.Double dot = new Ellipse2D.Double();
 
-            for (int id = 0; id < coords.size(); id++) {
-                float[] par = coords.get(id);
-                if (par == null) {
-                    continue;
-                }
-                int gIdx = clientGroupIndex(id, tamMaxGrupo, groupCount);
-                if (gIdx < 0) {
-                    continue;
-                }
+            if (sockets != null && xs != null && maxId >= 0) {
+                for (int id = 0; id <= maxId; id++) {
+                    if (sockets[id] == null) {
+                        continue;
+                    }
+                    int gIdx = clientGroupIndex(id, tamMaxGrupo, groupCount);
+                    if (gIdx < 0) {
+                        continue;
+                    }
 
-                activeClients++;
-                double cy = lineCenterY(layout, gIdx);
-                float xNorm = clamp01(par[0]);
-                double cx = pointX(layout, xNorm);
-                boolean focused = (id == hoveredClientId) || (id == selectedClientId);
+                    activeClients++;
+                    double cy = lineCenterY(layout, gIdx);
+                    float xNorm = clamp01(xs[id]);
+                    double cx = pointX(layout, xNorm);
+                    boolean focused = (id == hoveredClientId) || (id == selectedClientId);
 
-                double r = focused ? Math.max(2.2, layout.baseRadius * 1.35) : layout.baseRadius;
-                dot.setFrame(cx - r, cy - r, r * 2.0, r * 2.0);
+                    double r = focused ? Math.max(2.2, layout.baseRadius * 1.35) : layout.baseRadius;
+                    dot.setFrame(cx - r, cy - r, r * 2.0, r * 2.0);
 
-                g2.setColor(focused ? Palette.AMBER_PRIMARY : Palette.AMBER_DIM);
-                g2.fill(dot);
+                    g2.setColor(focused ? Palette.AMBER_PRIMARY : Palette.AMBER_DIM);
+                    g2.fill(dot);
 
-                if (r >= 1.5 || focused) {
-                    g2.setColor(Palette.AMBER_PRIMARY);
-                    g2.setStroke(new BasicStroke(focused ? 1.4f : 0.8f));
-                    g2.draw(dot);
+                    if (r >= 1.5 || focused) {
+                        g2.setColor(Palette.AMBER_PRIMARY);
+                        g2.setStroke(new BasicStroke(focused ? 1.4f : 0.8f));
+                        g2.draw(dot);
+                    }
                 }
             }
 
             int statusY = content.y + content.height - 2;
-            int inspectId = (hoveredClientId >= 0 && hoveredClientId < coords.size() && coords.get(hoveredClientId) != null)
-                ? hoveredClientId
-                : ((selectedClientId >= 0 && selectedClientId < coords.size() && coords.get(selectedClientId) != null)
-                    ? selectedClientId
-                    : -1);
+            int inspectId = -1;
+            if (sockets != null && xs != null && maxId >= 0) {
+                if (hoveredClientId >= 0 && hoveredClientId <= maxId && sockets[hoveredClientId] != null) {
+                    inspectId = hoveredClientId;
+                } else if (selectedClientId >= 0 && selectedClientId <= maxId && sockets[selectedClientId] != null) {
+                    inspectId = selectedClientId;
+                }
+            }
 
             String status;
             if (inspectId >= 0) {
-                float val = clamp01(coords.get(inspectId)[0]);
+                float val = clamp01(xs[inspectId]);
                 int gIdx = clientGroupIndex(inspectId, tamMaxGrupo, groupCount);
                 status = String.format("ID:%03d  G:%02d  X:%.3f  |  CLI:%d", inspectId, Math.max(0, gIdx), val, activeClients);
             } else {

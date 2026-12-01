@@ -41,6 +41,7 @@ public class ServerUI extends JFrame {
     private final Timer refreshTimer;
     private final Timer sampleTimer;
     public static final int SAMPLE_INTERVAL_MS = 250;
+    public static final int SAMPLE_AMOUNT = 250;
     public static final int UI_REFRESH_MS = 250;
 
     private static final String CMD_PREFIX = " >> ";
@@ -199,7 +200,7 @@ public class ServerUI extends JFrame {
         mainSlot.setView(new ViewLinePanel(server));
         botSlot.setView(new EventPanel());
         side1Slot.setView(new ServerInfoPanel(server));
-        side2Slot.setView(new LatencyGraphPanel(server));
+        side2Slot.setView(new LatencyGraphPanel(server, SAMPLE_INTERVAL_MS, SAMPLE_AMOUNT));
         side3Slot.setView(new GroupGridPanel(server));
     }
 
@@ -242,7 +243,7 @@ public class ServerUI extends JFrame {
     private ModulePanel moduleFor(ModuleType module) {
         return switch (module) {
             case EVENT_STREAM -> new EventPanel();
-            case LATENCY_GRAPH -> new LatencyGraphPanel(server);
+            case LATENCY_GRAPH -> new LatencyGraphPanel(server, SAMPLE_INTERVAL_MS, SAMPLE_AMOUNT);
             case SERVER_INFO -> new ServerInfoPanel(server);
             case GROUP_GRID -> new GroupGridPanel(server);
             case VIEW_LINE -> new ViewLinePanel(server);
