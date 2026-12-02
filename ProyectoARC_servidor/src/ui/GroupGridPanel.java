@@ -16,18 +16,19 @@ import java.awt.geom.Rectangle2D;
 import java.util.Collections;
 import java.util.List;
 import proyectoarc_servidor.Servidor;
-
 public class GroupGridPanel extends ModulePanel {
 
     private static final int MAX_SUPPORTED_GROUPS = 1000;
     private static final double MIN_RX = 2.0;
     private static final double MAX_RX = 18.0;
-    private static final double HEIGHT_TO_WIDTH_RATIO = 1.9; // Cristales más estirados en vertical
+    private static final double HEIGHT_TO_WIDTH_RATIO = 1.9; 
     private static final double BODY_HALF_RATIO = 0.58;
     private static final double PROPORTIONAL_MIN_RX = 5.5;
+    private static final double RING_THICKNESS = 4.5;
 
     private final Servidor server;
     private final Path2D.Double crystalPath = new Path2D.Double();
+    private final Path2D.Double innerCrystalPath = new Path2D.Double();
 
     private int hoveredGroup = -1;
     private int selectedGroup = -1;
@@ -145,15 +146,15 @@ public class GroupGridPanel extends ModulePanel {
         outCenter[1] = spec.originY + spec.ry + row * spec.stepY;
     }
 
-    private void buildCrystal(double cx, double cy, double rx, double ry, double bodyHalf) {
-        crystalPath.reset();
-        crystalPath.moveTo(cx, cy - ry);
-        crystalPath.lineTo(cx + rx, cy - bodyHalf);
-        crystalPath.lineTo(cx + rx, cy + bodyHalf);
-        crystalPath.lineTo(cx, cy + ry);
-        crystalPath.lineTo(cx - rx, cy + bodyHalf);
-        crystalPath.lineTo(cx - rx, cy - bodyHalf);
-        crystalPath.closePath();
+    private void buildCrystal(Path2D.Double path, double cx, double cy, double rx, double topY, double bottomY, double bodyHalf) {
+        path.reset();
+        path.moveTo(cx, cy - topY);
+        path.lineTo(cx + rx, cy - bodyHalf);
+        path.lineTo(cx + rx, cy + bodyHalf);
+        path.lineTo(cx, cy + bottomY);
+        path.lineTo(cx - rx, cy + bodyHalf);
+        path.lineTo(cx - rx, cy - bodyHalf);
+        path.closePath();
     }
 
     private int findGroupAt(int px, int py) {
@@ -227,6 +228,10 @@ public class GroupGridPanel extends ModulePanel {
                 float baseStrokeWidth = (spec.rx >= 4.0) ? 1.0f : 0.75f;
                 g2.setStroke(new BasicStroke(baseStrokeWidth));
 
+                // Pendiente de la diagonal entre punta (0, -ry) y lateral (rx, -bodyHalf)
+                double slope = (spec.rx > 0.0) ? Math.max(0.0, (spec.ry - spec.bodyHalf) / spec.rx) : 0.0;
+                double diagHypot = Math.hypot(1.0, slope);
+
                 for (int i = 0; i < groups.size(); i++) {
                     centerForIndex(spec, i, center);
                     if (center[1] + spec.ry > maxBottom) {
@@ -239,19 +244,17 @@ public class GroupGridPanel extends ModulePanel {
                     double ratio = Math.min(1.0, (double) ocupados / maxGrupo);
                     boolean focused = (i == hoveredGroup) || (i == selectedGroup);
 
-                    buildCrystal(cx, cy, spec.rx, spec.ry, spec.bodyHalf);
+                    buildCrystal(crystalPath, cx, cy, spec.rx, spec.ry, spec.ry, spec.bodyHalf);
 
                     g2.setColor(Palette.BG_DARK);
                     g2.fill(crystalPath);
 
-                    // Interior en ámbar débil (o ámbar fuerte si está enfocado/seleccionado)
-                    if (ratio > 0.0 || focused) {
-                        g2.setColor(focused ? Palette.AMBER_PRIMARY : Palette.AMBER_DIM);
-                        double effectiveRatio = focused ? Math.max(ratio, 1.0) : ratio;
-                        if (proportional && effectiveRatio < 1.0) {
+                    if (ratio > 0.0) {
+                        g2.setColor(Palette.AMBER_DIM);
+                        if (proportional && ratio < 1.0) {
                             Shape oldClip = g2.getClip();
                             double totalH = 2.0 * spec.ry;
-                            double fillH = totalH * effectiveRatio;
+                            double fillH = totalH * ratio;
                             double clipTop = (cy + spec.ry) - fillH;
                             Area clipArea = new Area(oldClip != null ? oldClip : gridArea);
                             clipArea.intersect(new Area(new Rectangle2D.Double(
@@ -268,9 +271,34 @@ public class GroupGridPanel extends ModulePanel {
                         }
                     }
 
-                    // Bordes siempre en ámbar fuerte sin aumentar el grosor al seleccionar
+                    double d = Math.min(RING_THICKNESS, spec.rx * 0.28);
+                    double innerRx = spec.rx - d;
+                    // Desplazamiento perpendicular d en la diagonal -> vertical d * hypot(1, slope)
+                    double vertOffset = d * diagHypot * 1.30;
+                    double innerTopY = spec.ry - vertOffset;
+                    double innerBottomY = spec.ry - vertOffset;
+                    double innerBodyHalf = Math.max(0.0, innerTopY - slope * innerRx);
+                    boolean hasInner = d >= 1.0 && innerRx >= 1.2 && innerTopY > innerBodyHalf + 1.0;
+
+                    if (hasInner) {
+                        buildCrystal(innerCrystalPath, cx, cy, innerRx, innerTopY, innerBottomY, innerBodyHalf);
+
+                        if (focused) {
+                            Area ringArea = new Area(crystalPath);
+                            ringArea.subtract(new Area(innerCrystalPath));
+                            g2.setColor(Palette.AMBER_PRIMARY);
+                            g2.fill(ringArea);
+                        }
+                    } else if (focused) {
+                        g2.setColor(Palette.AMBER_PRIMARY);
+                        g2.fill(crystalPath);
+                    }
+
                     g2.setColor(Palette.AMBER_PRIMARY);
                     g2.draw(crystalPath);
+                    if (hasInner) {
+                        g2.draw(innerCrystalPath);
+                    }
                 }
             }
 

@@ -97,7 +97,7 @@ public class Servidor {
                             EventHandler.append("[UDP][IT] Received iteration from client " + iter.id_origen + ", redirecting to group members");
                         }
 
-                        Socket[] sockets = sesiones.referenciaSocketsTCP();
+                        Socket[] sockets = sesiones.getSocketsTCP();
                         for (int i = inicio; i < fin; i++) {
                             if (i != iter.id_origen && sockets[i] != null) {
                                 sesiones.enviarPaqueteUDP(i, iter, bufferUDPSalida, socketUDP);
@@ -182,7 +182,7 @@ public class Servidor {
             try {
                 if (!inicioSimulacion && sesiones.getTotalOcupados() >= n) {
                     int maxId = sesiones.getMaxIdRegistrado();
-                    Socket[] sockets = sesiones.referenciaSocketsTCP();
+                    Socket[] sockets = sesiones.getSocketsTCP();
                     PaqueteInicioSimulacion inicioMsg = new PaqueteInicioSimulacion(this.tam_max_grupo);
                     for (int i = 0; i <= maxId; i++) {
                         if (sockets[i] != null) {
@@ -200,7 +200,7 @@ public class Servidor {
     public void bucleEscuchaTCP() {
         try {
             while (activo) {
-                Socket[] sockets = sesiones.referenciaSocketsTCP();
+                Socket[] sockets = sesiones.getSocketsTCP();
                 int maxId = sesiones.getMaxIdRegistrado();
 
                 for (int id = 0; id <= maxId; id++) {
@@ -254,13 +254,58 @@ public class Servidor {
         }
     }
 
+    public void desconectarCliente(int id) {
+        Socket socket = sesiones.getSocketTCP(id);
+        if (socket == null) {
+            return;
+        }
+
+        int grupo = sesiones.getGrupo(id);
+
+        try {
+            sesiones.enviarPaqueteTCP(id, new PaqueteCierreSesion(), bufferSalida);
+        } catch (IOException e) {
+            System.err.println("No se pudo enviar cierre al cliente: " + id);
+        } finally {
+            sesiones.liberar(id);
+            try {
+                socket.close();
+            } catch (IOException ignored) {}
+        }
+
+        notificarActualizacionTamGrupo(grupo);
+    }
+
+    public void notificarActualizacionTamGrupo(int grupo) {
+        if (grupo < 0) {
+            return;
+        }
+
+        int tamActualGrupo = sesiones.getTamGrupo(grupo);
+        PaqueteActualizacionTamGrupo actualizacion = new PaqueteActualizacionTamGrupo(tamActualGrupo);
+
+        int inicio = grupo * tam_max_grupo;
+        int fin = Math.min(inicio + tam_max_grupo, sesiones.getCapacidadActual());
+        Socket[] sockets = sesiones.getSocketsTCP();
+
+        for (int i = inicio; i < fin; i++) {
+            if (sockets[i] != null) {
+                try {
+                    sesiones.enviarPaqueteTCP(i, actualizacion, bufferSalida);
+                } catch (IOException e) {
+                    System.err.println("No se pudo enviar actualización de grupo al cliente: " + i);
+                }
+            }
+        }
+    }
+
     public void setV(int _v) {
         tam_max_grupo = _v;
     }
 
     public float getLatenciaMedia() {
         float[] lats = sesiones.getLatencias();
-        Socket[] sockets = sesiones.referenciaSocketsTCP();
+        Socket[] sockets = sesiones.getSocketsTCP();
         int maxId = sesiones.getMaxIdRegistrado();
         int activos = sesiones.getTotalOcupados();
 
@@ -284,7 +329,7 @@ public class Servidor {
         }
 
         float[] lats = sesiones.getLatencias();
-        Socket[] sockets = sesiones.referenciaSocketsTCP();
+        Socket[] sockets = sesiones.getSocketsTCP();
         int inicio = grupo * tam_max_grupo;
         int fin = Math.min(inicio + tam_max_grupo, lats.length);
 

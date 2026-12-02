@@ -125,7 +125,7 @@ public class SesionesCliente {
     }
 
     // Referencias directas para iterar fuera del bucle en pantallas o cálculos
-    public Socket[] referenciaSocketsTCP() {
+    public Socket[] getSocketsTCP() {
         return socketsTCP;
     }
 
@@ -203,7 +203,7 @@ public class SesionesCliente {
         return limite; // Si todos están ocupados, devolverá >= capacidad y forzará redimensionado
     }
 
-    public Socket socketTCPDe(int id) {
+    public Socket getSocketTCP(int id) {
         if (id < 0 || id >= socketsTCP.length) {
             return null;
         }

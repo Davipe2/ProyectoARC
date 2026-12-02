@@ -9,6 +9,8 @@ import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
+import java.awt.event.MouseWheelEvent;
+import java.awt.event.MouseWheelListener;
 import java.awt.geom.Ellipse2D;
 import java.net.Socket;
 import proyectoarc_servidor.Servidor;
@@ -18,11 +20,13 @@ public class ViewLinePanel extends ModulePanel {
 
     private static final int MAX_SUPPORTED_GROUPS = 1000;
     private static final double PREFERRED_ROW_HEIGHT = 22.0;
+    private static final double MIN_ROW_HEIGHT = 12.0;
 
     private final Servidor server;
 
     private int hoveredClientId = -1;
     private int selectedClientId = -1;
+    private int groupScrollOffset = 0;
 
     public ViewLinePanel(Servidor server) {
         super("VIEW.LINE");
@@ -58,13 +62,32 @@ public class ViewLinePanel extends ModulePanel {
                 repaint();
             }
         });
+
+        addMouseWheelListener(new MouseWheelListener() {
+            @Override
+            public void mouseWheelMoved(MouseWheelEvent e) {
+                int notches = e.getWheelRotation();
+                if (notches == 0) {
+                    return;
+                }
+                // Rueda hacia arriba -> notches < 0 -> subir (disminuir offset hacia 0)
+                // Rueda hacia abajo -> notches > 0 -> bajar (aumentar offset)
+                setGroupScrollOffset(groupScrollOffset + notches * 2);
+            }
+        });
     }
 
     @Override
     protected ModulePanel copyState() {
         ViewLinePanel copy = new ViewLinePanel(this.server);
         copy.selectedClientId = this.selectedClientId;
+        copy.setGroupScrollOffset(this.groupScrollOffset);
         return copy;
+    }
+
+    public void setGroupScrollOffset(int offset) {
+        this.groupScrollOffset = Math.max(0, offset);
+        repaint();
     }
 
     private int resolveGroupCount(SesionesCliente sesiones, int tamMaxGrupo, int maxId) {
@@ -98,15 +121,19 @@ public class ViewLinePanel extends ModulePanel {
         return value;
     }
 
-    private LineLayout computeLayout(Rectangle linesArea, int groupCount) {
+    private LineLayout computeLayout(Rectangle linesArea, int groupCount, boolean hasScroll) {
+        int rightReserve = hasScroll ? 12 : 6;
         int lineStartX = linesArea.x + 6;
-        int lineEndX = linesArea.x + linesArea.width - 6;
+        int lineEndX = linesArea.x + linesArea.width - rightReserve;
         int lineWidth = Math.max(10, lineEndX - lineStartX);
 
-        double rowHeight = Math.min(
-            PREFERRED_ROW_HEIGHT,
-            (double) linesArea.height / Math.max(1, groupCount)
-        );
+        double idealRowHeight = (double) linesArea.height / Math.max(1, groupCount);
+        double rowHeight;
+        if (idealRowHeight >= MIN_ROW_HEIGHT) {
+            rowHeight = Math.min(PREFERRED_ROW_HEIGHT, idealRowHeight);
+        } else {
+            rowHeight = MIN_ROW_HEIGHT;
+        }
 
         double baseRadius = Math.max(1.25, Math.min(3.5, rowHeight * 0.42));
 
@@ -119,8 +146,8 @@ public class ViewLinePanel extends ModulePanel {
         );
     }
 
-    private double lineCenterY(LineLayout layout, int groupIndex) {
-        return layout.topY + (groupIndex + 0.5) * layout.rowHeight;
+    private double lineCenterY(LineLayout layout, int visibleRowIndex) {
+        return layout.topY + (visibleRowIndex + 0.5) * layout.rowHeight;
     }
 
     private double pointX(LineLayout layout, float coord01) {
@@ -134,7 +161,7 @@ public class ViewLinePanel extends ModulePanel {
         SesionesCliente sesiones = server.getSesiones();
         if (sesiones == null) {
             return -1;
-        } 
+        }
 
         Rectangle content = getContentBounds();
         if (content.width <= 12 || content.height <= 12) {
@@ -150,7 +177,7 @@ public class ViewLinePanel extends ModulePanel {
             Math.max(8, content.height - footerH)
         );
 
-        Socket[] sockets = sesiones.referenciaSocketsTCP();
+        Socket[] sockets = sesiones.getSocketsTCP();
         float[] xs = sesiones.getCoordX();
         int maxId = Math.min(sesiones.getMaxIdRegistrado(), Math.min(sockets.length, xs.length) - 1);
         if (maxId < 0) {
@@ -159,7 +186,14 @@ public class ViewLinePanel extends ModulePanel {
 
         int tamMaxGrupo = Math.max(1, server.getTamMaxGrupo());
         int groupCount = resolveGroupCount(sesiones, tamMaxGrupo, maxId);
-        LineLayout layout = computeLayout(linesArea, groupCount);
+        int visibleRows = Math.max(1, (int) Math.floor(linesArea.height / MIN_ROW_HEIGHT));
+        int maxOffset = Math.max(0, groupCount - visibleRows);
+        int clampedOffset = Math.min(groupScrollOffset, maxOffset);
+        boolean hasScroll = maxOffset > 0;
+
+        LineLayout layout = computeLayout(linesArea, groupCount, hasScroll);
+        int firstGroup = hasScroll ? clampedOffset : 0;
+        int lastGroup = hasScroll ? Math.min(groupCount, firstGroup + visibleRows) : groupCount;
 
         int bestId = -1;
         double hitRadius = Math.max(4.0, layout.baseRadius + 2.0);
@@ -170,10 +204,10 @@ public class ViewLinePanel extends ModulePanel {
                 continue;
             }
             int g = clientGroupIndex(id, tamMaxGrupo, groupCount);
-            if (g < 0) {
+            if (g < firstGroup || g >= lastGroup) {
                 continue;
             }
-            double cy = lineCenterY(layout, g);
+            double cy = lineCenterY(layout, g - firstGroup);
             double cx = pointX(layout, xs[id]);
             double dx = px - cx;
             double dy = py - cy;
@@ -214,21 +248,31 @@ public class ViewLinePanel extends ModulePanel {
             SesionesCliente sesiones = (server != null) ? server.getSesiones() : null;
             int tamMaxGrupo = (server != null) ? Math.max(1, server.getTamMaxGrupo()) : 1;
 
-            Socket[] sockets = (sesiones != null) ? sesiones.referenciaSocketsTCP() : null;
+            Socket[] sockets = (sesiones != null) ? sesiones.getSocketsTCP() : null;
             float[] xs = (sesiones != null) ? sesiones.getCoordX() : null;
             int maxId = (sesiones != null && sockets != null && xs != null)
                 ? Math.min(sesiones.getMaxIdRegistrado(), Math.min(sockets.length, xs.length) - 1)
                 : -1;
 
             int groupCount = resolveGroupCount(sesiones, tamMaxGrupo, maxId);
-            LineLayout layout = computeLayout(linesArea, groupCount);
+            int visibleRows = Math.max(1, (int) Math.floor(linesArea.height / MIN_ROW_HEIGHT));
+            int maxOffset = Math.max(0, groupCount - visibleRows);
+            if (groupScrollOffset > maxOffset) {
+                groupScrollOffset = maxOffset;
+            }
+            boolean hasScroll = maxOffset > 0;
+
+            LineLayout layout = computeLayout(linesArea, groupCount, hasScroll);
+            int renderedRows = hasScroll ? Math.min(groupCount, visibleRows) : groupCount;
+            int firstGroup = hasScroll ? groupScrollOffset : 0;
+            int lastGroup = firstGroup + renderedRows;
 
             float lineStroke = (layout.rowHeight < 4.0) ? 0.65f : 1.0f;
             g2.setStroke(new BasicStroke(lineStroke));
             g2.setColor(Palette.AMBER_DIM);
 
-            for (int gIdx = 0; gIdx < groupCount; gIdx++) {
-                int yLine = (int) Math.round(lineCenterY(layout, gIdx));
+            for (int rIdx = 0; rIdx < renderedRows; rIdx++) {
+                int yLine = (int) Math.round(lineCenterY(layout, rIdx));
                 g2.drawLine(layout.lineStartX, yLine, layout.lineStartX + layout.lineWidth, yLine);
             }
 
@@ -246,7 +290,11 @@ public class ViewLinePanel extends ModulePanel {
                     }
 
                     activeClients++;
-                    double cy = lineCenterY(layout, gIdx);
+                    if (gIdx < firstGroup || gIdx >= lastGroup) {
+                        continue;
+                    }
+
+                    double cy = lineCenterY(layout, gIdx - firstGroup);
                     float xNorm = clamp01(xs[id]);
                     double cx = pointX(layout, xNorm);
                     boolean focused = (id == hoveredClientId) || (id == selectedClientId);
@@ -263,6 +311,25 @@ public class ViewLinePanel extends ModulePanel {
                         g2.draw(dot);
                     }
                 }
+            }
+
+            // Indicador minimalista de scroll si hay mas grupos de los que caben con MIN_ROW_HEIGHT
+            if (hasScroll) {
+                int trackX = linesArea.x + linesArea.width - 4;
+                int trackY = linesArea.y;
+                int trackH = (int) Math.max(8, renderedRows * layout.rowHeight);
+
+                g2.setStroke(new BasicStroke(1.0f));
+                g2.setColor(Palette.AMBER_DIM);
+                g2.drawLine(trackX, trackY, trackX, trackY + trackH);
+
+                int thumbH = Math.max(8, (int) ((renderedRows / (double) groupCount) * trackH));
+                int scrollableTrack = Math.max(0, trackH - thumbH);
+                double progressFromTop = groupScrollOffset / (double) maxOffset;
+                int thumbY = trackY + (int) Math.round(progressFromTop * scrollableTrack);
+
+                g2.setColor(Palette.AMBER_PRIMARY);
+                g2.fillRect(trackX - 1, thumbY, 3, thumbH);
             }
 
             int statusY = content.y + content.height - 2;

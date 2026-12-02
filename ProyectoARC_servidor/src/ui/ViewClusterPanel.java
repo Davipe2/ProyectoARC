@@ -166,7 +166,7 @@ public class ViewClusterPanel extends ModulePanel {
             Math.max(8, content.height - footerH)
         );
 
-        Socket[] sockets = sesiones.referenciaSocketsTCP();
+        Socket[] sockets = sesiones.getSocketsTCP();
         float[] xs = sesiones.getCoordX();
         float[] ys = sesiones.getCoordY();
         int maxId = Math.min(
@@ -235,7 +235,7 @@ public class ViewClusterPanel extends ModulePanel {
             SesionesCliente sesiones = (server != null) ? server.getSesiones() : null;
             int tamMaxGrupo = (server != null) ? Math.max(1, server.getTamMaxGrupo()) : 1;
 
-            Socket[] sockets = (sesiones != null) ? sesiones.referenciaSocketsTCP() : null;
+            Socket[] sockets = (sesiones != null) ? sesiones.getSocketsTCP() : null;
             float[] xs = (sesiones != null) ? sesiones.getCoordX() : null;
             float[] ys = (sesiones != null) ? sesiones.getCoordY() : null;
             int maxId = (sesiones != null && sockets != null && xs != null && ys != null)

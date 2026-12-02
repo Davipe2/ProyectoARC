@@ -9,6 +9,9 @@ import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
+import java.awt.event.MouseWheelEvent;
+import java.awt.event.MouseWheelListener;
+import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.net.Socket;
 import proyectoarc_servidor.Servidor;
@@ -16,13 +19,20 @@ import proyectoarc_servidor.SesionesCliente;
 
 public class ViewPolarPanel extends ModulePanel {
 
-    private static final int MAX_SUPPORTED_GROUPS = 1000;
     private static final double TWO_PI = Math.PI * 2.0;
+    private static final double MIN_RING_STEP = 12.0;
+    private static final double OUTER_MARGIN = 11.0;
+    private static final double ARC_RADIUS_OFFSET = 10.0;
+
+    // Sector del arco indicador en grados (sistema de Arc2D: 0 = eje +X, positivo = antihorario)
+    private static final double RANGE_ARC_START_DEG = -45.0;
+    private static final double RANGE_ARC_EXTENT_DEG = 90.0;
 
     private final Servidor server;
 
     private int hoveredClientId = -1;
     private int selectedClientId = -1;
+    private int ringScrollOffset = 0;
 
     public ViewPolarPanel(Servidor server) {
         super("VIEW.POLAR");
@@ -58,13 +68,30 @@ public class ViewPolarPanel extends ModulePanel {
                 repaint();
             }
         });
+
+        addMouseWheelListener(new MouseWheelListener() {
+            @Override
+            public void mouseWheelMoved(MouseWheelEvent e) {
+                int notches = e.getWheelRotation();
+                if (notches == 0) {
+                    return;
+                }
+                setRingScrollOffset(ringScrollOffset + notches * 2);
+            }
+        });
     }
 
     @Override
     protected ModulePanel copyState() {
         ViewPolarPanel copy = new ViewPolarPanel(this.server);
         copy.selectedClientId = this.selectedClientId;
+        copy.setRingScrollOffset(this.ringScrollOffset);
         return copy;
+    }
+
+    public void setRingScrollOffset(int offset) {
+        this.ringScrollOffset = Math.max(0, offset);
+        repaint();
     }
 
     private int resolveGroupCount(SesionesCliente sesiones, int tamMaxGrupo, int maxId) {
@@ -74,7 +101,7 @@ public class ViewPolarPanel extends ModulePanel {
             : 1;
 
         int total = Math.max(1, Math.max(groupsFromSesiones, groupsFromMaxId));
-        return Math.min(total, MAX_SUPPORTED_GROUPS);
+        return total;
     }
 
     private int clientGroupIndex(int clientId, int tamMaxGrupo, int groupCount) {
@@ -101,21 +128,23 @@ public class ViewPolarPanel extends ModulePanel {
     private PolarLayout computeLayout(Rectangle polarArea, int groupCount) {
         double cx = polarArea.x + polarArea.width * 0.5;
         double cy = polarArea.y + polarArea.height * 0.5;
-        double maxRadius = Math.max(6.0, Math.min(polarArea.width, polarArea.height) * 0.5 - 6.0);
+        double maxRadius = Math.max(6.0, Math.min(polarArea.width, polarArea.height) * 0.5 - OUTER_MARGIN);
         double minRadius = Math.min(4.0, maxRadius * 0.12);
         double usableSpan = Math.max(2.0, maxRadius - minRadius);
-        double ringStep = usableSpan / Math.max(1, groupCount);
-        double baseRadius = Math.max(1.2, Math.min(3.5, ringStep * 0.45));
 
-        return new PolarLayout(cx, cy, minRadius, ringStep, baseRadius);
+        double idealStep = usableSpan / Math.max(1, groupCount);
+        double ringStep = (idealStep >= MIN_RING_STEP) ? idealStep : MIN_RING_STEP;
+        double baseRadius = Math.max(1.2, Math.min(3.5, ringStep * 0.35));
+
+        return new PolarLayout(cx, cy, minRadius, maxRadius, ringStep, baseRadius, usableSpan);
     }
 
-    private double radiusForGroup(PolarLayout layout, int groupIndex) {
-        return layout.minRadius + (groupIndex + 1) * layout.ringStep;
+    private double radiusForVisibleRing(PolarLayout layout, int visibleRingIndex) {
+        return layout.minRadius + (visibleRingIndex + 1) * layout.ringStep;
     }
 
-    private double[] pointXY(PolarLayout layout, int groupIndex, float coord01, double[] out) {
-        double r = radiusForGroup(layout, groupIndex);
+    private double[] pointXY(PolarLayout layout, int visibleRingIndex, float coord01, double[] out) {
+        double r = radiusForVisibleRing(layout, visibleRingIndex);
         double angle = clamp01(coord01) * TWO_PI;
         out[0] = layout.cx + r * Math.cos(angle);
         out[1] = layout.cy + r * Math.sin(angle);
@@ -145,7 +174,7 @@ public class ViewPolarPanel extends ModulePanel {
             Math.max(8, content.height - footerH)
         );
 
-        Socket[] sockets = sesiones.referenciaSocketsTCP();
+        Socket[] sockets = sesiones.getSocketsTCP();
         float[] xs = sesiones.getCoordX();
         int maxId = Math.min(sesiones.getMaxIdRegistrado(), Math.min(sockets.length, xs.length) - 1);
         if (maxId < 0) {
@@ -154,7 +183,19 @@ public class ViewPolarPanel extends ModulePanel {
 
         int tamMaxGrupo = Math.max(1, server.getTamMaxGrupo());
         int groupCount = resolveGroupCount(sesiones, tamMaxGrupo, maxId);
+
+        double maxRadiusProbe = Math.max(6.0, Math.min(polarArea.width, polarArea.height) * 0.5 - OUTER_MARGIN);
+        double minRadiusProbe = Math.min(4.0, maxRadiusProbe * 0.12);
+        double usableSpanProbe = Math.max(2.0, maxRadiusProbe - minRadiusProbe);
+        int visibleRings = Math.max(1, (int) Math.floor(usableSpanProbe / MIN_RING_STEP));
+        int maxOffset = Math.max(0, groupCount - visibleRings);
+        int clampedOffset = Math.min(ringScrollOffset, maxOffset);
+        boolean hasScroll = maxOffset > 0;
+
         PolarLayout layout = computeLayout(polarArea, groupCount);
+        int renderedRings = hasScroll ? Math.min(groupCount, visibleRings) : groupCount;
+        int firstGroup = hasScroll ? clampedOffset : 0;
+        int lastGroup = firstGroup + renderedRings;
 
         int bestId = -1;
         double hitRadius = Math.max(4.5, layout.baseRadius + 2.0);
@@ -166,10 +207,10 @@ public class ViewPolarPanel extends ModulePanel {
                 continue;
             }
             int g = clientGroupIndex(id, tamMaxGrupo, groupCount);
-            if (g < 0) {
+            if (g < firstGroup || g >= lastGroup) {
                 continue;
             }
-            pointXY(layout, g, xs[id], xy);
+            pointXY(layout, g - firstGroup, xs[id], xy);
             double dx = px - xy[0];
             double dy = py - xy[1];
             double distSq = dx * dx + dy * dy;
@@ -209,28 +250,42 @@ public class ViewPolarPanel extends ModulePanel {
             SesionesCliente sesiones = (server != null) ? server.getSesiones() : null;
             int tamMaxGrupo = (server != null) ? Math.max(1, server.getTamMaxGrupo()) : 1;
 
-            Socket[] sockets = (sesiones != null) ? sesiones.referenciaSocketsTCP() : null;
+            Socket[] sockets = (sesiones != null) ? sesiones.getSocketsTCP() : null;
             float[] xs = (sesiones != null) ? sesiones.getCoordX() : null;
             int maxId = (sesiones != null && sockets != null && xs != null)
                 ? Math.min(sesiones.getMaxIdRegistrado(), Math.min(sockets.length, xs.length) - 1)
                 : -1;
 
             int groupCount = resolveGroupCount(sesiones, tamMaxGrupo, maxId);
-            PolarLayout layout = computeLayout(polarArea, groupCount);
 
-            // Dibujar circunferencias concéntricas para cada grupo
+            double maxRadiusProbe = Math.max(6.0, Math.min(polarArea.width, polarArea.height) * 0.5 - OUTER_MARGIN);
+            double minRadiusProbe = Math.min(4.0, maxRadiusProbe * 0.12);
+            double usableSpanProbe = Math.max(2.0, maxRadiusProbe - minRadiusProbe);
+            int visibleRings = Math.max(1, (int) Math.floor(usableSpanProbe / MIN_RING_STEP));
+            int maxOffset = Math.max(0, groupCount - visibleRings);
+            if (ringScrollOffset > maxOffset) {
+                ringScrollOffset = maxOffset;
+            }
+            boolean hasScroll = maxOffset > 0;
+
+            PolarLayout layout = computeLayout(polarArea, groupCount);
+            int renderedRings = hasScroll ? Math.min(groupCount, visibleRings) : groupCount;
+            int firstGroup = hasScroll ? ringScrollOffset : 0;
+            int lastGroup = firstGroup + renderedRings;
+
+            // Dibujar circunferencias concéntricas visibles
             float ringStroke = (layout.ringStep < 3.5) ? 0.6f : 0.9f;
             g2.setStroke(new BasicStroke(ringStroke));
             g2.setColor(Palette.AMBER_DIM);
             Ellipse2D.Double circle = new Ellipse2D.Double();
 
-            for (int gIdx = 0; gIdx < groupCount; gIdx++) {
-                double r = radiusForGroup(layout, gIdx);
+            for (int rIdx = 0; rIdx < renderedRings; rIdx++) {
+                double r = radiusForVisibleRing(layout, rIdx);
                 circle.setFrame(layout.cx - r, layout.cy - r, r * 2.0, r * 2.0);
                 g2.draw(circle);
             }
 
-            // Dibujar cada cliente en su circunferencia según su coordenada angular [0, 1.0]
+            // Dibujar cada cliente en su circunferencia visible según su coordenada angular [0, 1.0]
             int activeClients = 0;
             double[] xy = new double[2];
             Ellipse2D.Double dot = new Ellipse2D.Double();
@@ -246,8 +301,12 @@ public class ViewPolarPanel extends ModulePanel {
                     }
 
                     activeClients++;
+                    if (gIdx < firstGroup || gIdx >= lastGroup) {
+                        continue;
+                    }
+
                     float xNorm = clamp01(xs[id]);
-                    pointXY(layout, gIdx, xNorm, xy);
+                    pointXY(layout, gIdx - firstGroup, xNorm, xy);
                     boolean focused = (id == hoveredClientId) || (id == selectedClientId);
 
                     double rDot = focused ? Math.max(2.2, layout.baseRadius * 1.35) : layout.baseRadius;
@@ -264,6 +323,42 @@ public class ViewPolarPanel extends ModulePanel {
                 }
             }
 
+            // Arco perimetral de rango en sector cuando hay más grupos de los que caben
+            if (hasScroll) {
+                double arcR = layout.maxRadius + ARC_RADIUS_OFFSET;
+                if (arcR > 4.0) {
+                    double thumbFraction = Math.min(1.0, renderedRings / (double) groupCount);
+                    double thumbExtentDeg = Math.max(8.0, RANGE_ARC_EXTENT_DEG * thumbFraction);
+                    double scrollableDeg = Math.max(0.0, RANGE_ARC_EXTENT_DEG - thumbExtentDeg);
+                    double progress = (maxOffset > 0) ? (ringScrollOffset / (double) maxOffset) : 0.0;
+                    double thumbStartDeg = RANGE_ARC_START_DEG + RANGE_ARC_EXTENT_DEG - thumbExtentDeg - progress * scrollableDeg;
+
+                    g2.setStroke(new BasicStroke(1.0f));
+                    g2.setColor(Palette.AMBER_DIM);
+                    g2.draw(new Arc2D.Double(
+                        layout.cx - arcR,
+                        layout.cy - arcR,
+                        arcR * 2.0,
+                        arcR * 2.0,
+                        RANGE_ARC_START_DEG,
+                        RANGE_ARC_EXTENT_DEG,
+                        Arc2D.OPEN
+                    ));
+
+                    g2.setStroke(new BasicStroke(2.2f));
+                    g2.setColor(Palette.AMBER_PRIMARY);
+                    g2.draw(new Arc2D.Double(
+                        layout.cx - arcR,
+                        layout.cy - arcR,
+                        arcR * 2.0,
+                        arcR * 2.0,
+                        thumbStartDeg,
+                        thumbExtentDeg,
+                        Arc2D.OPEN
+                    ));
+                }
+            }
+
             int statusY = content.y + content.height - 2;
             int inspectId = -1;
             if (sockets != null && xs != null && maxId >= 0) {
@@ -274,13 +369,17 @@ public class ViewPolarPanel extends ModulePanel {
                 }
             }
 
+            String rangeSuffix = hasScroll
+                ? String.format("  RNG:%02d-%02d", firstGroup, Math.max(firstGroup, lastGroup - 1))
+                : "";
+
             String status;
             if (inspectId >= 0) {
                 float val = clamp01(xs[inspectId]);
                 int gIdx = clientGroupIndex(inspectId, tamMaxGrupo, groupCount);
-                status = String.format("ID:%03d  G:%02d  A:%.3f  |  CLI:%d", inspectId, Math.max(0, gIdx), val, activeClients);
+                status = String.format("ID:%03d  G:%02d  A:%.3f  |  CLI:%d%s", inspectId, Math.max(0, gIdx), val, activeClients, rangeSuffix);
             } else {
-                status = String.format("GROUPS:%d  GROUP MAX:%d  |  CLI:%d", groupCount, tamMaxGrupo, activeClients);
+                status = String.format("GRPS:%d  GRP MAX:%d  |  CLI:%d%s", groupCount, tamMaxGrupo, activeClients, rangeSuffix);
             }
 
             g2.setColor(Palette.AMBER_PRIMARY);
@@ -294,7 +393,9 @@ public class ViewPolarPanel extends ModulePanel {
         double cx,
         double cy,
         double minRadius,
+        double maxRadius,
         double ringStep,
-        double baseRadius
+        double baseRadius,
+        double usableSpan
     ) {}
 }

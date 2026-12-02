@@ -1,6 +1,7 @@
 package ui;
 
 import proyectoarc_servidor.Servidor;
+import proyectoarc_servidor.SesionesCliente;
 import ui.ServerUI.SlotType;
 import proyectoarc_servidor.EventHandler;
 import java.awt.event.ComponentAdapter;
@@ -33,7 +34,9 @@ public class ServerUI extends JFrame {
         GROUP_GRID,
         VIEW_LINE,
         VIEW_POLAR,
-        VIEW_CLUSTER
+        VIEW_CLUSTER,
+        VIEW_PLANE,
+        VIEW_SPHERE
     }
 
     private Servidor server;
@@ -249,6 +252,8 @@ public class ServerUI extends JFrame {
             case VIEW_LINE -> new ViewLinePanel(server);
             case VIEW_POLAR -> new ViewPolarPanel(server);
             case VIEW_CLUSTER -> new ViewClusterPanel(server);
+            case VIEW_PLANE -> new ViewPlanePanel(server);
+            case VIEW_SPHERE -> new ViewSpherePanel(server);
         };
     }
 
@@ -376,9 +381,6 @@ public class ServerUI extends JFrame {
                 }
                 EventHandler.append("[CMD]   " + modulesString.trim());
                 break;
-            case "clear":
-                EventHandler.clear();
-                break;
             case "filter":
                 if (args.size() < 3) {
                     EventHandler.append("[CMD][ERR] Usage: filter <event> <on/off>");
@@ -389,6 +391,132 @@ public class ServerUI extends JFrame {
                 } else {
                     EventHandler.enable(args.get(1).toUpperCase().replace('.', '_'));
                 }
+                break;
+           case "kick": {
+                if (args.size() < 2 || args.size() > 3) {
+                    EventHandler.append("[CMD][ERR] Usage: kick <clientId> | kick <first_client> <last_client>");
+                    break;
+                }
+
+                int firstId;
+                int lastId;
+                try {
+                    firstId = Integer.parseInt(args.get(1));
+                    lastId = (args.size() == 3) ? Integer.parseInt(args.get(2)) : firstId;
+                } catch (NumberFormatException e) {
+                    EventHandler.append("[CMD][ERR] Invalid client ID range: " + String.join(" ", args.subList(1, args.size())));
+                    break;
+                }
+
+                if (firstId < 0 || lastId < 0 || firstId > lastId) {
+                    EventHandler.append("[CMD][ERR] Invalid client ID range: [" + firstId + ".." + lastId + "]" );
+                    break;
+                }
+                SesionesCliente sesiones = server.getSesiones();
+                int desconectados = 0;
+                java.util.Set<Integer> gruposAfectados = new java.util.LinkedHashSet<>();
+
+                for (int id = firstId; id <= lastId; id++) {
+                    if (sesiones.getSocketTCP(id) != null) {
+                        gruposAfectados.add(sesiones.getGrupo(id));
+                        server.desconectarCliente(id);
+                        desconectados++;
+                    }
+                }
+
+                for (int grupo : gruposAfectados) {
+                    server.notificarActualizacionTamGrupo(grupo);
+                }
+
+                if (desconectados == 0) {
+                    if (firstId == lastId) {
+                        EventHandler.append("[CMD][ERR] Client ID not active: " + firstId);
+                    } else {
+                        EventHandler.append("[CMD][ERR] No active clients in range [" + firstId + ".." + lastId + "]");
+                    }
+                } else if (firstId == lastId) {
+                    EventHandler.append("[CMD] Kicked client ID: " + firstId);
+                } else {
+                    EventHandler.append("[CMD] Kicked " + desconectados + " client(s) in range [" + firstId + ".." + lastId + "]");
+                }
+                break;
+            }
+            case "fragment": {
+                if (args.size() != 2) {
+                    EventHandler.append("[CMD][ERR] Usage: fragment <percentage>");
+                    break;
+                }
+
+                double porcentaje;
+                try {
+                    porcentaje = Double.parseDouble(args.get(1));
+                } catch (NumberFormatException e) {
+                    EventHandler.append("[CMD][ERR] Invalid percentage: " + args.get(1));
+                    break;
+                }
+
+                if (!Double.isFinite(porcentaje) || porcentaje < 0.0 || porcentaje > 100.0) {
+                    EventHandler.append("[CMD][ERR] Percentage must be between 0.0 and 100.0: " + args.get(1));
+                    break;
+                }
+
+                if (server == null || server.getSesiones() == null) {
+                    EventHandler.append("[CMD][ERR] Server sessions not available");
+                    break;
+                }
+
+                SesionesCliente sesiones = server.getSesiones();
+                int activosTotales = sesiones.getTotalOcupados();
+                if (activosTotales == 0) {
+                    EventHandler.append("[CMD][ERR] No active clients to fragment");
+                    break;
+                }
+
+                int objetivo = (int) Math.round((porcentaje / 100.0) * activosTotales);
+                if (porcentaje > 0.0 && objetivo == 0) {
+                    objetivo = 1;
+                }
+                objetivo = Math.min(objetivo, activosTotales);
+
+                java.util.List<Integer> idsActivos = new java.util.ArrayList<>(activosTotales);
+                int limite = sesiones.getCapacidadActual();
+                for (int id = 0; id < limite; id++) {
+                    if (sesiones.getSocketTCP(id) != null) {
+                        idsActivos.add(id);
+                    }
+                }
+
+                java.util.Collections.shuffle(idsActivos, java.util.concurrent.ThreadLocalRandom.current());
+
+                int desconectados = 0;
+                java.util.Set<Integer> gruposAfectados = new java.util.LinkedHashSet<>();
+
+                for (int i = 0; i < objetivo && i < idsActivos.size(); i++) {
+                    int id = idsActivos.get(i);
+                    if (sesiones.getSocketTCP(id) != null) {
+                        gruposAfectados.add(sesiones.getGrupo(id));
+                        server.desconectarCliente(id);
+                        desconectados++;
+                    }
+                }
+
+                for (int grupo : gruposAfectados) {
+                    server.notificarActualizacionTamGrupo(grupo);
+                }
+
+                EventHandler.append(
+                    String.format(
+                        java.util.Locale.ROOT,
+                        "[CMD] Fragmented %.2f%%: disconnected %d/%d client(s)",
+                        porcentaje,
+                        desconectados,
+                        activosTotales
+                    )
+                );
+                break;
+            }
+            case "clear":
+                EventHandler.clear();
                 break;
             case "exit":
                 System.exit(0);
