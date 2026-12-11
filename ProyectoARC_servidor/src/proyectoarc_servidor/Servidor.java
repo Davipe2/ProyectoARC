@@ -222,14 +222,16 @@ public class Servidor {
                                 TipoPaquete tipo = TipoPaquete.desdeId(bufferEntrada.get());
                                 switch (tipo) {
                                     case LATENCIA -> {
-                                        PaqueteLatencia lat = new PaqueteLatencia();
-                                        lat.LeerDe(bufferEntrada);
+                                    PaqueteLatencia lat = new PaqueteLatencia();
+                                    lat.LeerDe(bufferEntrada);
 
-                                        if (EventHandler.accepts("TCP_LAT")) {
-                                            EventHandler.append("[TCP][LAT] Latency from client " + lat.id_origen + ": " + lat.latencia);
-                                        }
-                                        sesiones.setLatencia(lat.id_origen, lat.latencia);
+                                    if (EventHandler.accepts("TCP_LAT")) {
+                                        EventHandler.append("[TCP][LAT] Latency from client " + lat.id_origen
+                                                + ": " + lat.latencia);
                                     }
+                                    sesiones.setLatencia(lat.id_origen, lat.latencia);
+                                    if (lat.finSimulacion) sesiones.setFinSimulacion(lat.id_origen, true);
+                                }
                                     case CIERRE_SESION -> {
                                         //PaqueteCierreSesion cierre = new PaqueteCierreSesion();
                                         //cierre.LeerDe(bufferEntrada);
@@ -307,21 +309,22 @@ public class Servidor {
         float[] lats = sesiones.getLatencias();
         Socket[] sockets = sesiones.getSocketsTCP();
         int maxId = sesiones.getMaxIdRegistrado();
-        int activos = sesiones.getTotalOcupados();
 
-        if (activos == 0 || maxId < 0) {
+        if (maxId < 0) {
             return 0.0f;
         }
 
         float suma = 0.0f;
+        int contados = 0;
         for (int i = 0; i <= maxId; i++) {
-            if (sockets[i] != null) {
+            if (sockets[i] != null && !sesiones.getFinSimulacion(i)) {
                 suma += lats[i];
+                contados++;
             }
         }
-        return suma / activos;
+        return (contados > 0) ? (suma / contados) : 0.0f;
     }
-
+    
     public float getLatenciaMediaGrupo(int grupo) {
         int tamGrupo = sesiones.getTamGrupo(grupo);
         if (tamGrupo == 0) {

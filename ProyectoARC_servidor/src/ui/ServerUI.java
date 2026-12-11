@@ -392,32 +392,54 @@ public class ServerUI extends JFrame {
                     EventHandler.enable(args.get(1).toUpperCase().replace('.', '_'));
                 }
                 break;
-           case "kick": {
-                if (args.size() < 2 || args.size() > 3) {
-                    EventHandler.append("[CMD][ERR] Usage: kick <clientId> | kick <first_client> <last_client>");
+            case "kick": {
+                if (args.size() < 2 || args.size() > 4) {
+                    EventHandler.append("[CMD][ERR] Usage: kick <clientId> | kick <first_client> <last_client> [--ended-sim]");
+                    break;
+                }
+
+                boolean endedSimulation = false;
+                java.util.List<String> posArgs = new java.util.ArrayList<>(args.size());
+                for (int i = 1; i < args.size(); i++) {
+                    String token = args.get(i);
+                    if ("--ended-sim".equalsIgnoreCase(token) || "-e".equalsIgnoreCase(token)) {
+                        endedSimulation = true;
+                    } else {
+                        posArgs.add(token);
+                    }
+                }
+
+                if (posArgs.size() < 1 || posArgs.size() > 2) {
+                    EventHandler.append("[CMD][ERR] Usage: kick <clientId> | kick <first_client> <last_client> [--ended-sim]");
                     break;
                 }
 
                 int firstId;
                 int lastId;
                 try {
-                    firstId = Integer.parseInt(args.get(1));
-                    lastId = (args.size() == 3) ? Integer.parseInt(args.get(2)) : firstId;
+                    firstId = Integer.parseInt(posArgs.get(0));
+                    lastId = (posArgs.size() == 2) ? Integer.parseInt(posArgs.get(1)) : firstId;
                 } catch (NumberFormatException e) {
-                    EventHandler.append("[CMD][ERR] Invalid client ID range: " + String.join(" ", args.subList(1, args.size())));
+                    EventHandler.append("[CMD][ERR] Invalid client ID range: " + String.join(" ", posArgs));
                     break;
                 }
 
                 if (firstId < 0 || lastId < 0 || firstId > lastId) {
-                    EventHandler.append("[CMD][ERR] Invalid client ID range: [" + firstId + ".." + lastId + "]" );
+                    EventHandler.append("[CMD][ERR] Invalid client ID range: [" + firstId + ".." + lastId + "]");
                     break;
                 }
+
                 SesionesCliente sesiones = server.getSesiones();
                 int desconectados = 0;
+                int filtradosPorFin = 0;
                 java.util.Set<Integer> gruposAfectados = new java.util.LinkedHashSet<>();
 
                 for (int id = firstId; id <= lastId; id++) {
                     if (sesiones.getSocketTCP(id) != null) {
+                        if (endedSimulation && !sesiones.getFinSimulacion(id)) {
+                            filtradosPorFin++;
+                            continue;
+                        }
                         gruposAfectados.add(sesiones.getGrupo(id));
                         server.desconectarCliente(id);
                         desconectados++;
@@ -430,14 +452,19 @@ public class ServerUI extends JFrame {
 
                 if (desconectados == 0) {
                     if (firstId == lastId) {
-                        EventHandler.append("[CMD][ERR] Client ID not active: " + firstId);
+                        String reason = (endedSimulation && filtradosPorFin > 0) ? " (simulation not ended)" : "";
+                        EventHandler.append("[CMD][ERR] Client ID not eligible for kick: " + firstId + reason);
                     } else {
-                        EventHandler.append("[CMD][ERR] No active clients in range [" + firstId + ".." + lastId + "]");
+                        String reason = (endedSimulation && filtradosPorFin > 0)
+                                ? " (none with ended simulation; skipped " + filtradosPorFin + ")"
+                                : "";
+                        EventHandler.append("[CMD][ERR] No active clients in range [" + firstId + ".." + lastId + "]" + reason);
                     }
                 } else if (firstId == lastId) {
                     EventHandler.append("[CMD] Kicked client ID: " + firstId);
                 } else {
-                    EventHandler.append("[CMD] Kicked " + desconectados + " client(s) in range [" + firstId + ".." + lastId + "]");
+                    String skippedInfo = (endedSimulation && filtradosPorFin > 0) ? " (skipped " + filtradosPorFin + " running)" : "";
+                    EventHandler.append("[CMD] Kicked " + desconectados + " client(s) in range [" + firstId + ".." + lastId + "]" + skippedInfo);
                 }
                 break;
             }

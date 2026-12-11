@@ -24,6 +24,7 @@ public class SesionesCliente {
     private float[] coordY;
     private float[] latencias;
     private int[] ocupadosPorGrupo;
+    private boolean[] finSimulacion;
 
     public SesionesCliente(int tamMaxGrupo) {
         if (tamMaxGrupo <= 0) {
@@ -35,6 +36,7 @@ public class SesionesCliente {
         this.coordX = new float[CAPACIDAD_INICIAL];
         this.coordY = new float[CAPACIDAD_INICIAL];
         this.latencias = new float[CAPACIDAD_INICIAL];
+        this.finSimulacion = new boolean[CAPACIDAD_INICIAL];
 
         int numGruposIniciales = Math.max(1, (CAPACIDAD_INICIAL + tamMaxGrupo - 1) / tamMaxGrupo);
         this.ocupadosPorGrupo = new int[numGruposIniciales];
@@ -54,6 +56,7 @@ public class SesionesCliente {
             this.coordX = Arrays.copyOf(this.coordX, nuevaCapacidad);
             this.coordY = Arrays.copyOf(this.coordY, nuevaCapacidad);
             this.latencias = Arrays.copyOf(this.latencias, nuevaCapacidad);
+            this.finSimulacion = Arrays.copyOf(this.finSimulacion, nuevaCapacidad);
         }
 
         int grupo = id / tamMaxGrupo;
@@ -81,6 +84,7 @@ public class SesionesCliente {
         coordX[id] = x;
         coordY[id] = y;
         latencias[id] = latencia;
+        this.finSimulacion[id] = false;
     }
 
     public void setCoords(int id, float x, float y) {
@@ -103,10 +107,24 @@ public class SesionesCliente {
             coordX[id] = 0.0f;
             coordY[id] = 0.0f;
             latencias[id] = 0.0f;
+            this.finSimulacion[id] = false;
             int grupo = id / tamMaxGrupo;
             ocupadosPorGrupo[grupo]--;
             totalOcupados--;
         }
+    }
+
+    public void setFinSimulacion(int id, boolean finSimulacion) {
+        if (id >= 0 && id < socketsTCP.length && socketsTCP[id] != null) {
+            this.finSimulacion[id] = finSimulacion;
+        }
+    }
+
+    public boolean getFinSimulacion(int id) {
+        if (id >= 0 && id < socketsTCP.length && socketsTCP[id] != null) {
+            return this.finSimulacion[id];
+        }
+        return false;
     }
 
     public int getTamGrupo(int grupo) {
