@@ -13,6 +13,7 @@ import java.util.Arrays;
 
 public class SesionesCliente {
     public static final int CAPACIDAD_INICIAL = 1 << 16; // 2^16 = 65536
+    public static final int TAM_BUFFER_CLIENTE = 16;
 
     private final int tamMaxGrupo;
     private int totalOcupados = 0;
@@ -25,6 +26,7 @@ public class SesionesCliente {
     private float[] latencias;
     private int[] ocupadosPorGrupo;
     private boolean[] finSimulacion;
+    private ByteBuffer[] buffersTCP;
 
     public SesionesCliente(int tamMaxGrupo) {
         if (tamMaxGrupo <= 0) {
@@ -40,6 +42,10 @@ public class SesionesCliente {
 
         int numGruposIniciales = Math.max(1, (CAPACIDAD_INICIAL + tamMaxGrupo - 1) / tamMaxGrupo);
         this.ocupadosPorGrupo = new int[numGruposIniciales];
+        this.buffersTCP = new ByteBuffer[CAPACIDAD_INICIAL];
+        for (int i = 0; i < CAPACIDAD_INICIAL; i++) {
+            this.buffersTCP[i] = ByteBuffer.allocate(TAM_BUFFER_CLIENTE);
+        }
     }
 
     private void asegurarCapacidadId(int id) {
@@ -57,6 +63,11 @@ public class SesionesCliente {
             this.coordY = Arrays.copyOf(this.coordY, nuevaCapacidad);
             this.latencias = Arrays.copyOf(this.latencias, nuevaCapacidad);
             this.finSimulacion = Arrays.copyOf(this.finSimulacion, nuevaCapacidad);
+            int anteriorCapacidad = this.buffersTCP.length;
+            this.buffersTCP = Arrays.copyOf(this.buffersTCP, nuevaCapacidad);
+            for (int i = anteriorCapacidad; i < nuevaCapacidad; i++) {
+                this.buffersTCP[i] = ByteBuffer.allocate(TAM_BUFFER_CLIENTE);
+            }
         }
 
         int grupo = id / tamMaxGrupo;
@@ -111,7 +122,16 @@ public class SesionesCliente {
             int grupo = id / tamMaxGrupo;
             ocupadosPorGrupo[grupo]--;
             totalOcupados--;
+            if (this.buffersTCP[id] != null) {
+                this.buffersTCP[id].clear();
+            }
         }
+    }
+    public ByteBuffer getBufferTCP(int id) {
+        if (id < 0 || id >= buffersTCP.length) {
+            return null;
+        }
+        return buffersTCP[id];
     }
 
     public void setFinSimulacion(int id, boolean finSimulacion) {
