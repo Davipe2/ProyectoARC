@@ -112,7 +112,7 @@ public class SesionesCliente {
         }
     }
 
-    public void liberar(int id) {
+    public synchronized void liberar(int id) {
         if (id >= 0 && id < socketsTCP.length && socketsTCP[id] != null) {
             socketsTCP[id] = null;
             puertosUDP[id] = 0;
@@ -148,7 +148,7 @@ public class SesionesCliente {
         return false;
     }
 
-    public int getTamGrupo(int grupo) {
+    public synchronized int getTamGrupo(int grupo) {
         if (grupo < 0 || grupo >= ocupadosPorGrupo.length) {
             return 0;
         }
@@ -236,7 +236,7 @@ public class SesionesCliente {
         socketUDP.send(datagrama);
 }
 
-    public int getTotalOcupados() {
+    public synchronized int getTotalOcupados() {
         return totalOcupados;
     }
 

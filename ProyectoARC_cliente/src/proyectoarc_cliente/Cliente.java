@@ -203,114 +203,6 @@ public class Cliente implements Runnable {
             }
         }
     }
-    /* 
-    // Bucle exclusivo para trafico UDP de simulacion entre clientes/servidor
-    private void bucleEscuchaUDP() {
-        final long TIMEOUT_ITERACION_NS = 5_000_000_000L; // 5000 ms
-        byte[] bufferRecepcion = new byte[1024];
-        ByteBuffer bufferDecodificador = ByteBuffer.wrap(bufferRecepcion);
-        DatagramPacket paqueteEntrante = new DatagramPacket(bufferRecepcion, bufferRecepcion.length);
-        boolean enviado = false;
-        long latencia_iteracion_inicio = 0;
-
-        try {
-            socketUDP.setSoTimeout(200);
-            while (activo) {
-
-                if (!iniciarSimulacion) {
-                    try { Thread.sleep(10); } catch (InterruptedException ignored) {}
-                    continue;
-                }
-
-                if (!enviado && iteraciones != 0) {
-                    updateCoords();
-                    enviarPaqueteUDP(new PaqueteIteracion(this.id, this.coords[0], this.coords[1]));
-                    latencia_iteracion_inicio = System.nanoTime();
-                    respuestas = 0;
-                    enviado = true;
-                }
-
-                // receive() bloquea este hilo sin afectar al hilo TCP
-                try {
-                    socketUDP.receive(paqueteEntrante);
-
-                    bufferDecodificador.position(0);
-                    bufferDecodificador.limit(paqueteEntrante.getLength());
-
-                    TipoPaquete tipo = TipoPaquete.desdeId(bufferDecodificador.get());
-                    switch (tipo) {
-                        case ITERACION: {
-                            PaqueteIteracion iter = new PaqueteIteracion();
-                            iter.LeerDe(bufferDecodificador);
-                            // Procesar coordenadas del vecino y enviar ACK de vuelta si procede
-                            enviarPaqueteUDP(new PaqueteRespuestaIteracion(iter.id_origen));
-                            break;
-                        }
-                        case RESPUESTA_ITERACION: {
-                            PaqueteRespuestaIteracion ack = new PaqueteRespuestaIteracion();
-                            ack.LeerDe(bufferDecodificador);
-                            // Registrar confirmacion de entrega solo si hay iteracion en curso
-                            if (enviado) {
-                                respuestas++;
-                            }
-                            break;
-                        }
-                        default: break;
-                    }
-                } catch (SocketTimeoutException e) {
-                    // Sin datagramas en esta ventana corta; se evalua el temporizador de 5000 ms abajo
-                }
-
-                if(iteraciones != 0) {
-                    if (enviado) {
-                        long transcurrido = System.nanoTime() - latencia_iteracion_inicio;
-                        if (respuestas >= tam_grupo - 1 || transcurrido >= TIMEOUT_ITERACION_NS) {
-                            enviado = false;
-                            respuestas = 0;
-                            iteraciones--;
-                            enviarPaqueteTCP(new PaqueteLatencia(this.id, transcurrido / 1000000.0f));
-                            if (transcurrido >= TIMEOUT_ITERACION_NS) {
-                                System.out.println("Cliente " + this.id + ": Timeout (5000 ms), avanzando. Quedan: " + iteraciones + " iteraciones");
-                            }
-                        }
-                    }
-                }
-                else {
-                    System.out.println("Cliente " + this.id + ": Iteraciones terminadas");
-                    break;
-                }
-            }
-
-            // Conversion a milisegundos
-            // Bucle para escucha post fin de iteracion (poco util)
-            socketUDP.setSoTimeout(5000);
-            while (activo) {
-                try {
-                    socketUDP.receive(paqueteEntrante);
-                    bufferDecodificador.position(0);
-                    bufferDecodificador.limit(paqueteEntrante.getLength());
-                    TipoPaquete tipo = TipoPaquete.desdeId(bufferDecodificador.get());
-                    switch (tipo) {
-                        case ITERACION: {
-                            PaqueteIteracion iter = new PaqueteIteracion();
-                            iter.LeerDe(bufferDecodificador);
-                            // Procesar coordenadas del vecino y enviar ACK de vuelta si procede
-                            enviarPaqueteUDP(new PaqueteRespuestaIteracion(iter.id_origen));
-                            break;
-                        }
-                        default:
-                            break;
-                    }
-                } catch (SocketTimeoutException e) {
-                    System.out.println("Cliente " + this.id + ": Timeout final, cerrando bucle UDP");
-                    break;
-                }
-            } 
-        } catch (IOException e) {
-            if (activo) System.err.println("Error UDP: " + e.getMessage());
-        }
-    } */
-
         // Bucle exclusivo para trafico UDP de simulacion entre clientes/servidor
     private void bucleEscuchaUDP() {
         final long TIMEOUT_ITERACION_NS = 5_000_000_000L; // 5000 ms
@@ -335,6 +227,7 @@ public class Cliente implements Runnable {
 
                 // receive() bloquea este hilo sin afectar al hilo TCP
                 try {
+                    paqueteEntrante.setLength(bufferRecepcion.length);
                     socketUDP.receive(paqueteEntrante);
 
                     bufferDecodificador.position(0);

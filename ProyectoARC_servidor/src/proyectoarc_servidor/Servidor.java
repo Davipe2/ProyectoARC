@@ -33,7 +33,6 @@ public class Servidor {
 
     private final byte[] arrayEntradaTCP = new byte[1024];
     private final ByteBuffer bufferEntradaTCP = ByteBuffer.wrap(arrayEntradaTCP);
-    private final ByteBuffer bufferSalida = ByteBuffer.allocate(1024);
 
     public Servidor(int _v) {
         puertoTCP = 5000;
@@ -62,7 +61,6 @@ public class Servidor {
         try {
             conectarTCP();
 
-            // Hilos UDP: prioridad normal.
             for (int i = 0; i < NUM_HILOS_UDP; i++) {
                 final int idx = i;
 
@@ -71,26 +69,24 @@ public class Servidor {
                     "Hilo-UDP-" + idx
                 );
 
-                hiloUDP.setPriority(Thread.NORM_PRIORITY);
+                hiloUDP.setPriority(Thread.NORM_PRIORITY - 3);
                 hiloUDP.start();
             }
 
-            // Registros: prioridad alta.
             Thread hiloRegistros = new Thread(
                 this::bucleEscuchaRegistros,
                 "Hilo-Registros-Servidor"
             );
 
-            hiloRegistros.setPriority(Thread.MAX_PRIORITY);
+            hiloRegistros.setPriority(Thread.NORM_PRIORITY - 1);
             hiloRegistros.start();
 
-            // TCP: prioridad máxima.
             Thread hiloTCP = new Thread(
                 this::bucleEscuchaTCP,
                 "Hilo-TCP-Servidor"
             );
 
-            hiloTCP.setPriority(Thread.NORM_PRIORITY + 1);
+            hiloTCP.setPriority(Thread.NORM_PRIORITY - 2);
             hiloTCP.start();
 
         } catch (IOException e) {
@@ -167,6 +163,8 @@ public class Servidor {
             try {
                 Socket nuevoSocket = serverSocket.accept();
                 nuevoSocket.setTcpNoDelay(true);
+                
+                ByteBuffer bufferLocal = ByteBuffer.allocate(1024);
 
                 try {
                     InputStream in = nuevoSocket.getInputStream();
@@ -220,6 +218,7 @@ public class Servidor {
                         }
                         int grupoAsignado = idAsignada / tam_max_grupo;
                         int puertoUdpAsignado = puertoUDP + (grupoAsignado % NUM_HILOS_UDP);
+                        
                         PaqueteRespuestaAcceso respuesta = new PaqueteRespuestaAcceso(
                             idAsignada,
                             grupoAsignado,
@@ -227,8 +226,8 @@ public class Servidor {
                             puertoUdpAsignado,
                             solicitud.iniciar_al_conectar
                         );
-                        sesiones.enviarPaqueteTCP(idAsignada, respuesta, bufferSalida);
-                        notificarActualizacionTamGrupo(solicitud.id_grupo);
+                        sesiones.enviarPaqueteTCP(idAsignada, respuesta, bufferLocal);
+                        notificarActualizacionTamGrupo(sesiones.getTamGrupo(sesiones.getGrupo(idAsignada)));
                     } else {
                         nuevoSocket.close();
                     }
@@ -247,87 +246,87 @@ public class Servidor {
         }
     }
 
-public void bucleEscuchaTCP() {
-    while (activo) {
-        try {
-            Socket[] sockets = sesiones.getSocketsTCP();
-            int maxId = sesiones.getMaxIdRegistrado();
+    public void bucleEscuchaTCP() {
+        while (activo) {
+            try {
+                Socket[] sockets = sesiones.getSocketsTCP();
+                int maxId = sesiones.getMaxIdRegistrado();
 
-            for (int id = 0; id <= maxId; id++) {
-                Socket socket = sockets[id];
-                if (socket == null || socket.isClosed()) continue;
+                for (int id = 0; id <= maxId; id++) {
+                    Socket socket = sockets[id];
+                    if (socket == null || socket.isClosed()) continue;
 
-                InputStream entrada = sesiones.getStreamEntrada(id);
-                ByteBuffer buf = sesiones.getBufferTCP(id);
-                if (buf == null || entrada.available() <= 0) continue;
+                    InputStream entrada = sesiones.getStreamEntrada(id);
+                    ByteBuffer buf = sesiones.getBufferTCP(id);
+                    if (buf == null || entrada.available() <= 0) continue;
 
-                if (!buf.hasRemaining()) buf.compact();
+                    if (!buf.hasRemaining()) buf.compact();
 
-                int leidos = entrada.read(buf.array(), buf.position(), buf.remaining());
-                if (leidos == -1) {
-                    desconectarCliente(id);
-                    continue;
-                }
-
-                buf.position(buf.position() + leidos);
-                buf.flip();
-
-                lecturaPaquetes:
-                while (buf.hasRemaining()) {
-                    int inicio = buf.position();
-                    TipoPaquete tipo;
-
-                    try {
-                        tipo = TipoPaquete.desdeId(buf.get());
-                    } catch (IllegalArgumentException e) {
-                        System.err.println("Paquete desconocido desde cliente " + id);
+                    int leidos = entrada.read(buf.array(), buf.position(), buf.remaining());
+                    if (leidos == -1) {
                         desconectarCliente(id);
-                        buf.position(buf.limit());
-                        break;
+                        continue;
                     }
 
-                    switch (tipo) {
-                        case LATENCIA -> {
-                            if (buf.remaining() < PaqueteLatencia.TAM_PAQUETE - Byte.BYTES) {
-                                buf.position(inicio);
-                                break lecturaPaquetes;
-                            }
+                    buf.position(buf.position() + leidos);
+                    buf.flip();
 
-                            PaqueteLatencia lat = new PaqueteLatencia();
-                            lat.LeerDe(buf);
+                    lecturaPaquetes:
+                    while (buf.hasRemaining()) {
+                        int inicio = buf.position();
+                        TipoPaquete tipo;
 
-                            if (EventHandler.accepts("TCP_LAT"))
-                                EventHandler.append("[TCP][LAT] Latency from client " + lat.id_origen
-                                        + ": " + lat.latencia);
-
-                            sesiones.setLatencia(lat.id_origen, lat.latencia);
-                            if (lat.finSimulacion) sesiones.setFinSimulacion(lat.id_origen, true);
-                        }
-
-                        case CIERRE_SESION -> {
-                            sesiones.liberar(id);
-                            socket.close();
-                            buf.position(buf.limit());
-                        }
-
-                        default -> {
+                        try {
+                            tipo = TipoPaquete.desdeId(buf.get());
+                        } catch (IllegalArgumentException e) {
+                            System.err.println("Paquete desconocido desde cliente " + id);
                             desconectarCliente(id);
                             buf.position(buf.limit());
+                            break;
+                        }
+
+                        switch (tipo) {
+                            case LATENCIA -> {
+                                if (buf.remaining() < PaqueteLatencia.TAM_PAQUETE - Byte.BYTES) {
+                                    buf.position(inicio);
+                                    break lecturaPaquetes;
+                                }
+
+                                PaqueteLatencia lat = new PaqueteLatencia();
+                                lat.LeerDe(buf);
+
+                                if (EventHandler.accepts("TCP_LAT"))
+                                    EventHandler.append("[TCP][LAT] Latency from client " + lat.id_origen
+                                            + ": " + lat.latencia);
+
+                                sesiones.setLatencia(lat.id_origen, lat.latencia);
+                                if (lat.finSimulacion) sesiones.setFinSimulacion(lat.id_origen, true);
+                            }
+
+                            case CIERRE_SESION -> {
+                                sesiones.liberar(id);
+                                socket.close();
+                                buf.position(buf.limit());
+                            }
+
+                            default -> {
+                                desconectarCliente(id);
+                                buf.position(buf.limit());
+                            }
                         }
                     }
+
+                    buf.compact();
                 }
 
-                buf.compact();
+                Thread.sleep(5);
+
+            } catch (Exception e) {
+                System.err.println("Error en bucleEscuchaTCP:");
+                e.printStackTrace();
             }
-
-            Thread.sleep(5);
-
-        } catch (Exception e) {
-            System.err.println("Error en bucleEscuchaTCP:");
-            e.printStackTrace();
         }
     }
-}
     
     public void desconectarCliente(int id) {
         Socket socket = sesiones.getSocketTCP(id);
@@ -336,9 +335,10 @@ public void bucleEscuchaTCP() {
         }
 
         int grupo = sesiones.getGrupo(id);
+        ByteBuffer bufferLocal = ByteBuffer.allocate(64);
 
         try {
-            sesiones.enviarPaqueteTCP(id, new PaqueteCierreSesion(), bufferSalida);
+            sesiones.enviarPaqueteTCP(id, new PaqueteCierreSesion(), bufferLocal);
         } catch (IOException e) {
             System.err.println("No se pudo enviar cierre al cliente: " + id);
         } finally {
@@ -359,6 +359,7 @@ public void bucleEscuchaTCP() {
         int tamActualGrupo = sesiones.getTamGrupo(grupo);
         PaqueteActualizacionTamGrupo actualizacion = new PaqueteActualizacionTamGrupo(tamActualGrupo);
 
+        ByteBuffer bufferLocal = ByteBuffer.allocate(1024);
         int inicio = grupo * tam_max_grupo;
         int fin = Math.min(inicio + tam_max_grupo, sesiones.getCapacidadActual());
         Socket[] sockets = sesiones.getSocketsTCP();
@@ -366,7 +367,7 @@ public void bucleEscuchaTCP() {
         for (int i = inicio; i < fin; i++) {
             if (sockets[i] != null) {
                 try {
-                    sesiones.enviarPaqueteTCP(i, actualizacion, bufferSalida);
+                    sesiones.enviarPaqueteTCP(i, actualizacion, bufferLocal);
                 } catch (IOException e) {
                     System.err.println("No se pudo enviar actualizacion de grupo al cliente: " + i);
                 }
@@ -457,6 +458,7 @@ public void bucleEscuchaTCP() {
             return 0;
         }
 
+        ByteBuffer bufferLocal = ByteBuffer.allocate(64);
         int limiteSuperior = Math.min(lastId, maxId);
         Socket[] sockets = sesiones.getSocketsTCP();
         int enviados = 0;
@@ -467,7 +469,7 @@ public void bucleEscuchaTCP() {
                     sesiones.enviarPaqueteTCP(
                         i,
                         new PaqueteInicioSimulacion(sesiones.getTamGrupo(sesiones.getGrupo(i))),
-                        bufferSalida
+                        bufferLocal
                     );
                     enviados++;
                 } catch (IOException e) {
@@ -503,9 +505,13 @@ public void bucleEscuchaTCP() {
             }
         }
 
-        // Cerrar socket UDP
-        if (socketUDP != null && !socketUDP.isClosed()) {
-            socketUDP.close();
+        // Cerrar socketsUDP
+        if (socketsUDP != null) {
+            for (DatagramSocket socket : socketsUDP) {
+                if (socket != null && !socket.isClosed()) {
+                    socket.close();
+                }
+            }
         }
 
         EventHandler.append("[SERVER] Server shutdown completed");
