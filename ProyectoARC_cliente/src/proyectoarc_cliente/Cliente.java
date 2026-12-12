@@ -185,7 +185,7 @@ public class Cliente implements Runnable {
                         PaqueteActualizacionTamGrupo actualizacion = new PaqueteActualizacionTamGrupo();
                         actualizacion.LeerDe(bufferTCPEntrada);
                         this.tam_grupo = actualizacion.tam_grupo;
-                        System.out.println("Actualizacion de tamaño de grupo: " + this.tam_grupo);
+                        System.out.println("Cliente id:" + this.id + ": Nuevo tamaño grupo: " + this.tam_grupo);
                     }
 
                     case CIERRE_SESION -> {

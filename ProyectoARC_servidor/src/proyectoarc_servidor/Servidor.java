@@ -227,7 +227,8 @@ public class Servidor {
                             solicitud.iniciar_al_conectar
                         );
                         sesiones.enviarPaqueteTCP(idAsignada, respuesta, bufferLocal);
-                        notificarActualizacionTamGrupo(sesiones.getTamGrupo(sesiones.getGrupo(idAsignada)));
+
+                        notificarActualizacionTamGrupo(sesiones.getGrupo(idAsignada));
                     } else {
                         nuevoSocket.close();
                     }
@@ -351,7 +352,7 @@ public class Servidor {
         notificarActualizacionTamGrupo(grupo);
     }
 
-    public void notificarActualizacionTamGrupo(int grupo) {
+    public synchronized void notificarActualizacionTamGrupo(int grupo) {
         if (grupo < 0) {
             return;
         }
@@ -373,6 +374,7 @@ public class Servidor {
                 }
             }
         }
+
     }
 
     public void setV(int _v) {
