@@ -349,7 +349,7 @@ public class ServerUI extends JFrame {
                             .collect(Collectors.joining("  |  ")));
 
                     appendWrappedList("Available modules:  ", Arrays.stream(ModuleType.values()).map(Enum::name)
-                    .toArray(String[]::new), 55);
+                    .toArray(String[]::new),70);
                 }
                 break;
             }
@@ -679,7 +679,7 @@ public class ServerUI extends JFrame {
                 EventHandler.append("[MODULES]");
                 appendWrappedList(" ", Arrays.stream(ModuleType.values())
                     .map(Enum::name)
-                    .toArray(String[]::new), 55);
+                    .toArray(String[]::new), 70);
 
                 EventHandler.append("[FILTERS]");
 
@@ -690,8 +690,7 @@ public class ServerUI extends JFrame {
                 EventHandler.append(" " + filtros);
 
                 EventHandler.append("[THEMES]");
-                EventHandler.append(" " + Palette.getThemeNames().stream()
-                        .collect(Collectors.joining("  | ")));
+                appendWrappedList( " ", Palette.getThemeNames().toArray(new String[0]), 70);
                 break;
             }
             case "theme":
@@ -707,8 +706,7 @@ public class ServerUI extends JFrame {
                     rootPanel.repaint();
                 } else {
                     EventHandler.append("[CMD][ERR] Invalid theme name: " + themeName);
-                    EventHandler.append("[CMD] Available themes: " +
-                        String.join("  |  ", Palette.getThemeNames()));
+                    appendWrappedList( "[CMD] Available themes: ", Palette.getThemeNames().toArray(new String[0]),70 );
                 }
                 break;
             case "clear":

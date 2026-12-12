@@ -55,10 +55,6 @@ public final class Palette {
     public static Color PRIMARY_COLOR;
     public static Color SECONDARY_COLOR;
 
-    // Compatibilidad con los nombres utilizados en las vistas anteriores.
-    public static Color AMBER_PRIMARY;
-    public static Color AMBER_DIM;
-
     public static final Font FONT_TITLE =
         new Font(Font.MONOSPACED, Font.BOLD, 12);
 
@@ -76,9 +72,6 @@ public final class Palette {
         BG_SECONDARY_COLOR = theme.bgSecondary;
         PRIMARY_COLOR = theme.primary;
         SECONDARY_COLOR = theme.secondary;
-
-        AMBER_PRIMARY = PRIMARY_COLOR;
-        AMBER_DIM = SECONDARY_COLOR;
     }
 
     /**
