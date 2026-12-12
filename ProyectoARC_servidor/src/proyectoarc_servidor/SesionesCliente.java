@@ -217,6 +217,25 @@ public class SesionesCliente {
         socketUDP.send(datagrama);
     }
 
+    public void enviarPaqueteUDP(int id, Paquete paquete, ByteBuffer bufferSalida,
+                             DatagramPacket datagrama, DatagramSocket socketUDP) throws IOException {
+        if (id < 0 || id >= socketsTCP.length) {
+            return;
+        }
+        Socket socketTCP = socketsTCP[id];
+        if (socketTCP == null) {
+            return;
+        }
+        bufferSalida.clear();
+        paquete.escribirEn(bufferSalida);
+        bufferSalida.flip();
+
+        datagrama.setLength(bufferSalida.limit());
+        datagrama.setAddress(socketTCP.getInetAddress());
+        datagrama.setPort(puertosUDP[id]);
+        socketUDP.send(datagrama);
+}
+
     public int getTotalOcupados() {
         return totalOcupados;
     }

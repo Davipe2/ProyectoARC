@@ -20,6 +20,8 @@ public class Servidor {
 
     private final int puertoTCP;
     private final int puertoUDP;
+    private static final int NUM_HILOS_UDP = 8; // 4 u 8 segun tus nucleos
+    private DatagramSocket[] socketsUDP;
 
     private ServerSocket serverSocket;
     private DatagramSocket socketUDP;
@@ -38,10 +40,12 @@ public class Servidor {
         puertoUDP = 7001;
 
         try {
-            this.socketUDP = new DatagramSocket(this.puertoUDP);
-            this.socketUDP.setReceiveBufferSize(8 * 1024 * 1024); // 8 MB
-            this.socketUDP.setSendBufferSize(8 * 1024 * 1024);
-            System.out.println("UDP RCVBUF real: " + this.socketUDP.getReceiveBufferSize());
+            this.socketsUDP = new DatagramSocket[NUM_HILOS_UDP];
+            for (int i = 0; i < NUM_HILOS_UDP; i++) {
+                this.socketsUDP[i] = new DatagramSocket(this.puertoUDP + i);
+                this.socketsUDP[i].setReceiveBufferSize(4 * 1024 * 1024);
+                this.socketsUDP[i].setSendBufferSize(4 * 1024 * 1024);
+            }
         } catch (Exception e) {}
 
         activo = true;
@@ -58,8 +62,10 @@ public class Servidor {
         try {
             conectarTCP();
 
-            Thread hiloUDP = new Thread(this::bucleEscuchaUDP, "Hilo-UDP-Servidor");
-            hiloUDP.start();
+            for (int i = 0; i < NUM_HILOS_UDP; i++) {
+            final int idx = i;
+            new Thread(() -> bucleEscuchaUDP(socketsUDP[idx]), "Hilo-UDP-" + idx).start();
+        }
 
             Thread hiloRegistros = new Thread(this::bucleEscuchaRegistros, "Hilo-Registros-Servidor");
             hiloRegistros.start();
@@ -72,57 +78,60 @@ public class Servidor {
         }
     }
 
-    public void bucleEscuchaUDP() {
-        byte[] bufferRecepcion = new byte[1024];
-        ByteBuffer bufferDecodificador = ByteBuffer.wrap(bufferRecepcion);
-        DatagramPacket paqueteEntrante = new DatagramPacket(bufferRecepcion, bufferRecepcion.length);
+    public void bucleEscuchaUDP(DatagramSocket socket) {
+    byte[] bufferRecepcion = new byte[64];
+    ByteBuffer bufferDecodificador = ByteBuffer.wrap(bufferRecepcion);
+    DatagramPacket paqueteEntrante = new DatagramPacket(bufferRecepcion, bufferRecepcion.length);
 
-        try {
-            while (activo) {
-                socketUDP.receive(paqueteEntrante);
+    ByteBuffer bufferSalidaLocal = ByteBuffer.allocate(64);
+    DatagramPacket datagramaSalida = new DatagramPacket(bufferSalidaLocal.array(), 0);
 
-                bufferDecodificador.position(0);
-                bufferDecodificador.limit(paqueteEntrante.getLength());
-                TipoPaquete tipo = TipoPaquete.desdeId(bufferDecodificador.get());
-                switch (tipo) {
-                    case ITERACION -> {
-                        PaqueteIteracion iter = new PaqueteIteracion();
-                        iter.LeerDe(bufferDecodificador);
+    PaqueteIteracion iter = new PaqueteIteracion();
+    PaqueteRespuestaIteracion ack = new PaqueteRespuestaIteracion();
 
-                        int grupo = iter.id_origen / tam_max_grupo;
-                        int inicio = grupo * tam_max_grupo;
-                        int fin = Math.min(inicio + tam_max_grupo, sesiones.getCapacidadActual());
+    try {
+        while (activo) {
+            socket.receive(paqueteEntrante);
 
-                        if (EventHandler.accepts("UDP_IT")) {
-                            EventHandler.append("[UDP][IT] Received iteration from client " + iter.id_origen + ", redirecting to group members");
-                        }
+            bufferDecodificador.position(0);
+            bufferDecodificador.limit(paqueteEntrante.getLength());
+            TipoPaquete tipo = TipoPaquete.desdeId(bufferDecodificador.get());
 
-                        Socket[] sockets = sesiones.getSocketsTCP();
-                        for (int i = inicio; i < fin; i++) {
-                            if (i != iter.id_origen && sockets[i] != null) {
-                                sesiones.enviarPaqueteUDP(i, iter, bufferUDPSalida, socketUDP);
-                            }
-                        }
+            switch (tipo) {
+                case ITERACION -> {
+                    iter.LeerDe(bufferDecodificador);
 
-                        if (iter.coords != null && iter.coords.length >= 2) {
-                            sesiones.setCoords(iter.id_origen, iter.coords[0], iter.coords[1]);
+                    int grupo = iter.id_origen / tam_max_grupo;
+                    int inicio = grupo * tam_max_grupo;
+                    int fin = Math.min(inicio + tam_max_grupo, sesiones.getCapacidadActual());
+
+                    if (EventHandler.accepts("UDP_IT")) {
+                        EventHandler.append("[UDP][IT] Received iteration from client " + iter.id_origen + ", redirecting to group members");
+                    }
+
+                    Socket[] sockets = sesiones.getSocketsTCP();
+                    for (int i = inicio; i < fin; i++) {
+                        if (i != iter.id_origen && sockets[i] != null) {
+                            sesiones.enviarPaqueteUDP(i, iter, bufferSalidaLocal, datagramaSalida, socket);
                         }
                     }
-                    case RESPUESTA_ITERACION -> {
-                        PaqueteRespuestaIteracion ack = new PaqueteRespuestaIteracion();
-                        ack.LeerDe(bufferDecodificador);
-                        if (EventHandler.accepts("UDP_ACK")) {
-                            EventHandler.append("[UDP][ACK] Sending iteration acknowledgment to client " + ack.id_destino);
-                        }
-                        sesiones.enviarPaqueteUDP(ack.id_destino, ack, bufferUDPSalida, socketUDP);
-                    }
-                    default -> {}
+
+                    sesiones.setCoords(iter.id_origen, iter.coords[0], iter.coords[1]);
                 }
+                case RESPUESTA_ITERACION -> {
+                    ack.LeerDe(bufferDecodificador);
+                    if (EventHandler.accepts("UDP_ACK")) {
+                        EventHandler.append("[UDP][ACK] Sending iteration acknowledgment to client " + ack.id_destino);
+                    }
+                    sesiones.enviarPaqueteUDP(ack.id_destino, ack, bufferSalidaLocal, datagramaSalida, socket);
+                }
+                default -> {}
             }
-        } catch (IOException e) {
-            if (activo) System.err.println("Error UDP: " + e.getMessage());
         }
+    } catch (IOException e) {
+        if (activo) System.err.println("Error UDP: " + e.getMessage());
     }
+}
 
     public void conectarTCP() throws IOException {
         serverSocket = new ServerSocket();
@@ -187,12 +196,13 @@ public class Servidor {
                         if (EventHandler.accepts("TCP_REG")) {
                             EventHandler.append("[TCP][REG] Registered client ID " + idAsignada);
                         }
-
+                        int grupoAsignado = idAsignada / tam_max_grupo;
+                        int puertoUdpAsignado = puertoUDP + (grupoAsignado % NUM_HILOS_UDP);
                         PaqueteRespuestaAcceso respuesta = new PaqueteRespuestaAcceso(
                             idAsignada,
-                            solicitud.id_grupo,
-                            tam_max_grupo,
-                            puertoUDP,
+                            grupoAsignado,
+                                tam_max_grupo,
+                            puertoUdpAsignado,
                             solicitud.iniciar_al_conectar
                         );
                         sesiones.enviarPaqueteTCP(idAsignada, respuesta, bufferSalida);
