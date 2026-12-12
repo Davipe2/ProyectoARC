@@ -386,10 +386,14 @@ public class ServerUI extends JFrame {
                     EventHandler.append("[CMD][ERR] Usage: filter <event> <on/off>");
                     break;
                 }
+                try {
                 if (args.get(2).equalsIgnoreCase("off")) {
                     EventHandler.disable(args.get(1).toUpperCase().replace('.', '_'));
                 } else {
                     EventHandler.enable(args.get(1).toUpperCase().replace('.', '_'));
+                } 
+                } catch (Exception e) {
+                    EventHandler.append("[CMD][ERR] No filter recognized");
                 }
                 break;
             case "kick": {

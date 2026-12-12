@@ -96,6 +96,7 @@ public class SesionesCliente {
         coordY[id] = y;
         latencias[id] = latencia;
         this.finSimulacion[id] = false;
+        //Actualizar grupo
     }
 
     public void setCoords(int id, float x, float y) {
