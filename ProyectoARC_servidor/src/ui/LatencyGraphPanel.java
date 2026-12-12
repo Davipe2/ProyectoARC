@@ -190,7 +190,7 @@ public class LatencyGraphPanel extends ModulePanel {
                 double ratio = (double) i / gridLines;
                 int y = plotY + plotH - (int) Math.round(ratio * plotH);
 
-                g2.setColor(i == 0 ? Palette.AMBER_DIM : Palette.BG_ELEVATED);
+                g2.setColor(i == 0 ? Palette.SECONDARY_COLOR : Palette.BG_SECONDARY_COLOR);
                 g2.setStroke(new BasicStroke(1f));
                 g2.drawLine(plotX, y, plotX + maxPlotW, y);
 
@@ -200,12 +200,12 @@ public class LatencyGraphPanel extends ModulePanel {
                     : String.format(Locale.US, "%.0fms", labelVal);
                 int labelX = Math.max(content.x, plotX - fm.stringWidth(label) - 6);
                 int labelY = y + fm.getAscent() / 2 - 1;
-                g2.setColor(Palette.AMBER_DIM);
+                g2.setColor(Palette.SECONDARY_COLOR);
                 g2.drawString(label, labelX, labelY);
             }
 
             // Eje vertical izquierdo y marcas de tiempo fijas de la ventana configurada
-            g2.setColor(Palette.AMBER_DIM);
+            g2.setColor(Palette.SECONDARY_COLOR);
             g2.drawLine(plotX, plotY, plotX, plotY + plotH);
 
             int totalIntervals = Math.max(1, maxSamples - 1);
@@ -216,7 +216,7 @@ public class LatencyGraphPanel extends ModulePanel {
             for (int t = 0; t <= timeTicks; t++) {
                 double frac = (double) t / timeTicks;
                 int tx = plotX + (int) Math.round(frac * maxPlotW);
-                g2.setColor(Palette.AMBER_DIM);
+                g2.setColor(Palette.SECONDARY_COLOR);
                 g2.drawLine(tx, plotY + plotH, tx, plotY + plotH + 3);
 
                 double secondsAgo = (1.0 - frac) * fullWindowSeconds;
@@ -228,7 +228,7 @@ public class LatencyGraphPanel extends ModulePanel {
             // Serie temporal anclada al extremo derecho (0s): las muestras nuevas entran por la derecha
             // y el tramo izquierdo sin datos queda vacío hasta que se acumulen más muestras
             if (count >= 2) {
-                g2.setColor(Palette.AMBER_PRIMARY);
+                g2.setColor(Palette.PRIMARY_COLOR);
                 g2.setStroke(new BasicStroke(2f));
 
                 int startSlot = Math.max(0, maxSamples - count);
@@ -254,7 +254,7 @@ public class LatencyGraphPanel extends ModulePanel {
             String readout = String.format(Locale.US, "AVG:%.1fms | RATE:%dms", current,samplePeriodMs);
             int readoutX = Math.max(plotX, plotX + maxPlotW - fm.stringWidth(readout));
             int readoutY = Math.max(content.y + fm.getAscent(), plotY - 3);
-            g2.setColor(Palette.AMBER_PRIMARY);
+            g2.setColor(Palette.PRIMARY_COLOR);
             g2.drawString(readout, readoutX, readoutY);
         } finally {
             g2.dispose();

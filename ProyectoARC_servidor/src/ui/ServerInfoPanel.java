@@ -48,7 +48,7 @@ public class ServerInfoPanel extends ModulePanel {
             int x = content.x;
             int y = content.y + fm.getAscent();
 
-            g2.setColor(Palette.AMBER_PRIMARY);
+            g2.setColor(Palette.PRIMARY_COLOR);
             g2.drawString(String.format("CLIENTS : %d", clientes), x, y);
             y += lineH;
 

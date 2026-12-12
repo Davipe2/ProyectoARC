@@ -101,13 +101,9 @@ public class ViewSpherePanel extends ModulePanel {
         repaint();
     }
 
-    private int resolveGroupCount(SesionesCliente sesiones, int tamMaxGrupo, int maxId) {
-        int groupsFromSesiones = (sesiones != null) ? sesiones.getNumGruposActivos() : 0;
-        int groupsFromMaxId = (maxId >= 0)
-            ? (maxId / Math.max(1, tamMaxGrupo)) + 1
-            : 1;
-        return Math.min(MAX_SUPPORTED_GROUPS,
-            Math.max(1, Math.max(groupsFromSesiones, groupsFromMaxId)));
+    private int resolveGroupCount(SesionesCliente sesiones) {
+        if (sesiones == null) return 0;
+        return Math.min(sesiones.getNumGruposActivos(), MAX_SUPPORTED_GROUPS);
     }
 
     private int clientGroupIndex(int clientId, int tamMaxGrupo, int groupCount) {
@@ -183,12 +179,14 @@ public class ViewSpherePanel extends ModulePanel {
         float[] ys = sesiones.getCoordY();
         if (sockets == null || xs == null || ys == null) return -1;
 
-        int maxId = Math.min(sesiones.getMaxIdRegistrado(),
-            Math.min(sockets.length, Math.min(xs.length, ys.length)) - 1);
+        int maxId = Math.min(sockets.length, Math.min(xs.length, ys.length)) - 1;
         if (maxId < 0) return -1;
 
         int tamMaxGrupo = Math.max(1, server.getTamMaxGrupo());
-        int groupCount = resolveGroupCount(sesiones, tamMaxGrupo, maxId);
+        int groupCount = resolveGroupCount(sesiones);
+
+        if (groupCount <= 0) return -1;
+
         int visibleCount = computeVisibleSphereCount(area, groupCount);
         int maxOffset = Math.max(0, groupCount - visibleCount);
         int firstGroup = Math.min(sphereScrollOffset, maxOffset);
@@ -227,11 +225,11 @@ public class ViewSpherePanel extends ModulePanel {
         float fillAlpha = (float) (0.015 + 0.055 * sphere.depth);
         float lineAlpha = (float) (0.12 + 0.62 * sphere.depth);
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, fillAlpha));
-        g2.setColor(Palette.AMBER_DIM);
+        g2.setColor(Palette.SECONDARY_COLOR);
         g2.fill(outline);
 
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, lineAlpha));
-        g2.setColor(front ? Palette.AMBER_PRIMARY : Palette.AMBER_DIM);
+        g2.setColor(front ? Palette.PRIMARY_COLOR : Palette.SECONDARY_COLOR);
         g2.setStroke(new BasicStroke(front ? 1.25f : 0.75f));
         g2.draw(outline);
 
@@ -271,14 +269,32 @@ public class ViewSpherePanel extends ModulePanel {
             float[] xs = (sesiones != null) ? sesiones.getCoordX() : null;
             float[] ys = (sesiones != null) ? sesiones.getCoordY() : null;
 
-            int maxId = (sesiones != null && sockets != null && xs != null && ys != null)
-                ? Math.min(sesiones.getMaxIdRegistrado(),
-                    Math.min(sockets.length, Math.min(xs.length, ys.length)) - 1)
+            int maxId = (sockets != null && xs != null && ys != null)
+                ? Math.min(sockets.length, Math.min(xs.length, ys.length)) - 1
                 : -1;
 
-            int groupCount = resolveGroupCount(sesiones, tamMaxGrupo, maxId);
+            int groupCount = resolveGroupCount(sesiones);
+            if (hoveredClientId >= 0 &&
+                (sockets == null || hoveredClientId > maxId || sockets[hoveredClientId] == null)) {
+                hoveredClientId = -1;
+            }
+
+            if (selectedClientId >= 0 &&
+                (sockets == null || selectedClientId > maxId || sockets[selectedClientId] == null)) {
+                selectedClientId = -1;
+            }
             int visibleCount = computeVisibleSphereCount(area, groupCount);
             int maxOffset = Math.max(0, groupCount - visibleCount);
+            if (groupCount <= 0) {
+                sphereScrollOffset = 0;
+                hoveredClientId = -1;
+                selectedClientId = -1;
+
+                g2.setColor(Palette.PRIMARY_COLOR);
+                g2.drawString("GRPS:0  SPH:0  |  CLI:0",
+                    content.x, content.y + content.height - 2);
+                return;
+            }
             if (sphereScrollOffset > maxOffset) sphereScrollOffset = maxOffset;
             boolean hasScroll = maxOffset > 0;
             int firstGroup = sphereScrollOffset;
@@ -324,11 +340,11 @@ public class ViewSpherePanel extends ModulePanel {
                         Math.max(0.08f, Math.min(1.0f, alpha))));
                     dot.setFrame(p[0] - radius, p[1] - radius, radius * 2.0, radius * 2.0);
                     g2.setColor((focused || sameHoveredGroup)
-                        ? Palette.AMBER_PRIMARY : Palette.AMBER_DIM);
+                        ? Palette.PRIMARY_COLOR : Palette.SECONDARY_COLOR);
                     g2.fill(dot);
 
                     if (focused || sameHoveredGroup || radius >= 1.8) {
-                        g2.setColor(Palette.AMBER_PRIMARY);
+                        g2.setColor(Palette.PRIMARY_COLOR);
                         g2.setStroke(new BasicStroke(focused ? 1.45f : 0.7f));
                         g2.draw(dot);
                     }
@@ -349,11 +365,11 @@ public class ViewSpherePanel extends ModulePanel {
                 double thumbStart = RANGE_ARC_START_DEG + RANGE_ARC_EXTENT_DEG - thumbExtent - progress * scrollable;
 
                 g2.setStroke(new BasicStroke(1.0f));
-                g2.setColor(Palette.AMBER_DIM);
+                g2.setColor(Palette.SECONDARY_COLOR);
                 g2.draw(new Arc2D.Double(cx - arcR, cy - arcR, arcR * 2, arcR * 2,
                     RANGE_ARC_START_DEG, RANGE_ARC_EXTENT_DEG, Arc2D.OPEN));
                 g2.setStroke(new BasicStroke(2.2f));
-                g2.setColor(Palette.AMBER_PRIMARY);
+                g2.setColor(Palette.PRIMARY_COLOR);
                 g2.draw(new Arc2D.Double(cx - arcR, cy - arcR, arcR * 2, arcR * 2,
                     thumbStart, thumbExtent, Arc2D.OPEN));
             }
@@ -378,7 +394,7 @@ public class ViewSpherePanel extends ModulePanel {
                 status = String.format("GRPS:%d  SPH:%d  |  CLI:%d%s",
                     groupCount, visibleCount, activeClients, rangeSuffix);
             }
-            g2.setColor(Palette.AMBER_PRIMARY);
+            g2.setColor(Palette.PRIMARY_COLOR);
             g2.drawString(status, content.x, content.y + content.height - 2);
         } finally {
             g2.dispose();

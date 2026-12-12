@@ -264,7 +264,7 @@ public class ViewLinePanel extends ModulePanel {
 
             float lineStroke = (layout.rowHeight < 4.0) ? 0.65f : 1.0f;
             g2.setStroke(new BasicStroke(lineStroke));
-            g2.setColor(Palette.AMBER_DIM);
+            g2.setColor(Palette.SECONDARY_COLOR);
 
             for (int rIdx = 0; rIdx < renderedRows; rIdx++) {
                 int yLine = (int) Math.round(lineCenterY(layout, rIdx));
@@ -297,11 +297,11 @@ public class ViewLinePanel extends ModulePanel {
                     double r = focused ? Math.max(2.2, layout.baseRadius * 1.35) : layout.baseRadius;
                     dot.setFrame(cx - r, cy - r, r * 2.0, r * 2.0);
 
-                    g2.setColor(focused ? Palette.AMBER_PRIMARY : Palette.AMBER_DIM);
+                    g2.setColor(focused ? Palette.PRIMARY_COLOR : Palette.SECONDARY_COLOR);
                     g2.fill(dot);
 
                     if (r >= 1.5 || focused) {
-                        g2.setColor(Palette.AMBER_PRIMARY);
+                        g2.setColor(Palette.PRIMARY_COLOR);
                         g2.setStroke(new BasicStroke(focused ? 1.4f : 0.8f));
                         g2.draw(dot);
                     }
@@ -315,7 +315,7 @@ public class ViewLinePanel extends ModulePanel {
                 int trackH = (int) Math.max(8, renderedRows * layout.rowHeight);
 
                 g2.setStroke(new BasicStroke(1.0f));
-                g2.setColor(Palette.AMBER_DIM);
+                g2.setColor(Palette.SECONDARY_COLOR);
                 g2.drawLine(trackX, trackY, trackX, trackY + trackH);
 
                 int thumbH = Math.max(8, (int) ((renderedRows / (double) groupCount) * trackH));
@@ -323,7 +323,7 @@ public class ViewLinePanel extends ModulePanel {
                 double progressFromTop = groupScrollOffset / (double) maxOffset;
                 int thumbY = trackY + (int) Math.round(progressFromTop * scrollableTrack);
 
-                g2.setColor(Palette.AMBER_PRIMARY);
+                g2.setColor(Palette.PRIMARY_COLOR);
                 g2.fillRect(trackX - 1, thumbY, 3, thumbH);
             }
 
@@ -346,7 +346,7 @@ public class ViewLinePanel extends ModulePanel {
                 status = String.format("GROUPS:%d  GROUP MAX:%d  |  CLI:%d", groupCount, tamMaxGrupo, activeClients);
             }
 
-            g2.setColor(Palette.AMBER_PRIMARY);
+            g2.setColor(Palette.PRIMARY_COLOR);
             g2.drawString(status, content.x, statusY);
         } finally {
             g2.dispose();

@@ -94,7 +94,7 @@ public class EventPanel extends ModulePanel {
             // Dejamos un pequeño hueco a la derecha por si hay barra de scroll
             int textMaxW = (maxOffset > 0) ? Math.max(0, area.width - 10) : area.width;
 
-            g2.setColor(Palette.AMBER_PRIMARY);
+            g2.setColor(Palette.PRIMARY_COLOR);
             int y = area.y + fm.getAscent();
 
             for (int i = startIdx; i < endIdx; i++) {
@@ -112,7 +112,7 @@ public class EventPanel extends ModulePanel {
                 int trackY = area.y;
                 int trackH = visibleLines * lineH;
 
-                g2.setColor(Palette.AMBER_DIM);
+                g2.setColor(Palette.SECONDARY_COLOR);
                 g2.drawLine(trackX, trackY, trackX, trackY + trackH);
 
                 int thumbH = Math.max(8, (int) ((visibleLines / (double) total) * trackH));
@@ -121,7 +121,7 @@ public class EventPanel extends ModulePanel {
                 double progressFromTop = 1.0 - (scrollOffset / (double) maxOffset);
                 int thumbY = trackY + (int) Math.round(progressFromTop * scrollableTrack);
 
-                g2.setColor(Palette.AMBER_PRIMARY);
+                g2.setColor(Palette.PRIMARY_COLOR);
                 g2.fillRect(trackX - 1, thumbY, 3, thumbH);
             }
         } finally {

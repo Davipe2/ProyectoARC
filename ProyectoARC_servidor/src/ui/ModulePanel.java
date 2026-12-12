@@ -17,7 +17,7 @@ class ModulePanel extends JPanel {
     ModulePanel(String title) {
         this.title = title;
         setLayout(null);
-        setBackground(Palette.BG_DARK);
+        setBackground(Palette.BG_COLOR);
         setOpaque(true);
     }
 
@@ -67,15 +67,15 @@ class ModulePanel extends JPanel {
             FontMetrics fm = g2.getFontMetrics();
             int headerH = fm.getHeight() + HEADER_PAD_Y * 2;
 
-            g2.setColor(Palette.BG_ELEVATED);
+            g2.setColor(Palette.BG_SECONDARY_COLOR);
             g2.fillRect(0, 0, w, headerH);
 
-            g2.setColor(Palette.AMBER_DIM);
+            g2.setColor(Palette.SECONDARY_COLOR);
             g2.setStroke(new BasicStroke(1f));
             g2.drawRect(0, 0, w - 1, headerH);
             g2.drawRect(0, headerH, w - 1, Math.max(0, h - headerH - 1));
 
-            g2.setColor(Palette.AMBER_PRIMARY);
+            g2.setColor(Palette.PRIMARY_COLOR);
             g2.drawString(title, 10, HEADER_PAD_Y + fm.getAscent());
         } finally {
             g2.dispose();

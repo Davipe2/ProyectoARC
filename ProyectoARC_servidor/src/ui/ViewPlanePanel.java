@@ -1,3 +1,4 @@
+
 package ui;
 
 import java.awt.AlphaComposite;
@@ -16,6 +17,7 @@ import java.awt.event.MouseWheelListener;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.net.Socket;
+
 import proyectoarc_servidor.Servidor;
 import proyectoarc_servidor.SesionesCliente;
 
@@ -42,6 +44,7 @@ public class ViewPlanePanel extends ModulePanel {
             @Override
             public void mouseMoved(MouseEvent e) {
                 int hit = findNearestClientId(e.getX(), e.getY());
+
                 if (hit != hoveredClientId) {
                     hoveredClientId = hit;
                     repaint();
@@ -61,6 +64,7 @@ public class ViewPlanePanel extends ModulePanel {
             @Override
             public void mousePressed(MouseEvent e) {
                 int hit = findNearestClientId(e.getX(), e.getY());
+
                 selectedClientId = (hit == selectedClientId) ? -1 : hit;
                 repaint();
             }
@@ -70,9 +74,11 @@ public class ViewPlanePanel extends ModulePanel {
             @Override
             public void mouseWheelMoved(MouseWheelEvent e) {
                 int notches = e.getWheelRotation();
+
                 if (notches == 0) {
                     return;
                 }
+
                 setPlaneScrollOffset(planeScrollOffset + notches);
             }
         });
@@ -91,21 +97,24 @@ public class ViewPlanePanel extends ModulePanel {
         repaint();
     }
 
-    private int resolveGroupCount(SesionesCliente sesiones, int tamMaxGrupo, int maxId) {
-        int groupsFromSesiones = (sesiones != null) ? sesiones.getNumGruposActivos() : 0;
-        int groupsFromMaxId = (maxId >= 0)
-            ? (maxId / Math.max(1, tamMaxGrupo)) + 1
-            : 1;
+    private int resolveGroupCount(SesionesCliente sesiones) {
+        if (sesiones == null) {
+            return 0;
+        }
 
-        int total = Math.max(1, Math.max(groupsFromSesiones, groupsFromMaxId));
-        return Math.min(total, MAX_SUPPORTED_GROUPS);
+        return Math.min(
+            sesiones.getNumGruposActivos(),
+            MAX_SUPPORTED_GROUPS
+        );
     }
 
     private int clientGroupIndex(int clientId, int tamMaxGrupo, int groupCount) {
         if (clientId < 0 || groupCount <= 0) {
             return -1;
         }
+
         int g = clientId / Math.max(1, tamMaxGrupo);
+
         return (g < groupCount) ? g : -1;
     }
 
@@ -113,23 +122,33 @@ public class ViewPlanePanel extends ModulePanel {
         if (Float.isNaN(value)) {
             return 0.0f;
         }
+
         if (value < 0.0f) {
             return 0.0f;
         }
+
         if (value > 1.0f) {
             return 1.0f;
         }
+
         return value;
     }
 
     private int computeVisiblePlaneCount(Rectangle planeArea, int groupCount) {
+        if (groupCount <= 0) {
+            return 0;
+        }
+
         int bySize = Math.max(
             1,
             Math.min(
                 MAX_VISIBLE_PLANES,
-                (int) Math.floor(Math.min(planeArea.width, planeArea.height) / MIN_PLANE_SPAN)
+                (int) Math.floor(
+                    Math.min(planeArea.width, planeArea.height) / MIN_PLANE_SPAN
+                )
             )
         );
+
         return Math.min(groupCount, bySize);
     }
 
@@ -138,13 +157,28 @@ public class ViewPlanePanel extends ModulePanel {
         int topPad = 6;
         int bottomPad = 6;
         int rightPad = hasScroll ? 12 : 6;
+
         int w = Math.max(20, planeArea.width - leftPad - rightPad);
         int h = Math.max(20, planeArea.height - topPad - bottomPad);
-        return new Rectangle(planeArea.x + leftPad, planeArea.y + topPad, w, h);
+
+        return new Rectangle(
+            planeArea.x + leftPad,
+            planeArea.y + topPad,
+            w,
+            h
+        );
     }
 
-    private void buildChamferedFrame(Path2D.Double path, Rectangle r, double chamfer) {
-        double c = Math.max(0.0, Math.min(chamfer, Math.min(r.width, r.height) * 0.15));
+    private void buildChamferedFrame(
+        Path2D.Double path,
+        Rectangle r,
+        double chamfer
+    ) {
+        double c = Math.max(
+            0.0,
+            Math.min(chamfer, Math.min(r.width, r.height) * 0.15)
+        );
+
         double x0 = r.x;
         double y0 = r.y;
         double x1 = r.x + r.width;
@@ -166,18 +200,45 @@ public class ViewPlanePanel extends ModulePanel {
         if (server == null) {
             return -1;
         }
+
         SesionesCliente sesiones = server.getSesiones();
+
         if (sesiones == null) {
             return -1;
         }
 
         Rectangle content = getContentBounds();
+
         if (content.width <= 12 || content.height <= 12) {
+            return -1;
+        }
+
+        Socket[] sockets = sesiones.getSocketsTCP();
+        float[] xs = sesiones.getCoordX();
+        float[] ys = sesiones.getCoordY();
+
+        if (sockets == null || xs == null || ys == null) {
+            return -1;
+        }
+
+        int maxId = Math.min(
+            sockets.length,
+            Math.min(xs.length, ys.length)
+        ) - 1;
+
+        if (maxId < 0) {
+            return -1;
+        }
+
+        int groupCount = resolveGroupCount(sesiones);
+
+        if (groupCount <= 0) {
             return -1;
         }
 
         FontMetrics fm = getFontMetrics(Palette.FONT_BODY);
         int footerH = fm.getHeight() + 6;
+
         Rectangle planeArea = new Rectangle(
             content.x,
             content.y,
@@ -185,59 +246,61 @@ public class ViewPlanePanel extends ModulePanel {
             Math.max(8, content.height - footerH)
         );
 
-        Socket[] sockets = sesiones.getSocketsTCP();
-        float[] xs = sesiones.getCoordX();
-        float[] ys = sesiones.getCoordY();
-        if (sockets == null || xs == null || ys == null) {
-            return -1;
-        }
-
-        int maxId = Math.min(
-            sesiones.getMaxIdRegistrado(),
-            Math.min(sockets.length, Math.min(xs.length, ys.length)) - 1
-        );
-        if (maxId < 0) {
-            return -1;
-        }
-
         int tamMaxGrupo = Math.max(1, server.getTamMaxGrupo());
-        int groupCount = resolveGroupCount(sesiones, tamMaxGrupo, maxId);
-        int visibleCount = computeVisiblePlaneCount(planeArea, groupCount);
+
+        int visibleCount = computeVisiblePlaneCount(
+            planeArea,
+            groupCount
+        );
+
         int maxOffset = Math.max(0, groupCount - visibleCount);
         int clampedOffset = Math.min(planeScrollOffset, maxOffset);
+
         boolean hasScroll = maxOffset > 0;
+
         int firstGroup = clampedOffset;
         int lastGroup = firstGroup + visibleCount;
 
         Rectangle frameRect = sharedPlaneBounds(planeArea, hasScroll);
+
         int inset = 5;
+
         int innerX = frameRect.x + inset;
         int innerY = frameRect.y + inset;
+
         int innerW = Math.max(8, frameRect.width - inset * 2);
         int innerH = Math.max(8, frameRect.height - inset * 2);
 
         int bestId = -1;
         double bestDistSq = 6.5 * 6.5;
 
+        // Se comprueban primero los planos superiores.
         for (int layer = visibleCount - 1; layer >= 0; layer--) {
             int targetGroup = firstGroup + layer;
+
             for (int id = 0; id <= maxId; id++) {
                 if (sockets[id] == null) {
                     continue;
                 }
+
                 if (clientGroupIndex(id, tamMaxGrupo, groupCount) != targetGroup) {
                     continue;
                 }
+
                 double cx = innerX + clamp01(xs[id]) * innerW;
                 double cy = innerY + (1.0 - clamp01(ys[id])) * innerH;
+
                 double dx = px - cx;
                 double dy = py - cy;
+
                 double distSq = dx * dx + dy * dy;
+
                 if (distSq <= bestDistSq) {
                     bestDistSq = distSq;
                     bestId = id;
                 }
             }
+
             if (bestId >= 0) {
                 break;
             }
@@ -251,18 +314,30 @@ public class ViewPlanePanel extends ModulePanel {
         super.paintComponent(g);
 
         Rectangle content = getContentBounds();
+
         if (content.width <= 12 || content.height <= 12) {
             return;
         }
 
         Graphics2D g2 = (Graphics2D) g.create();
+
         try {
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setRenderingHint(
+                RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON
+            );
+
+            g2.setRenderingHint(
+                RenderingHints.KEY_TEXT_ANTIALIASING,
+                RenderingHints.VALUE_TEXT_ANTIALIAS_ON
+            );
+
             g2.setFont(Palette.FONT_BODY);
+
             FontMetrics fm = g2.getFontMetrics();
 
             int footerH = fm.getHeight() + 6;
+
             Rectangle planeArea = new Rectangle(
                 content.x,
                 content.y,
@@ -270,70 +345,171 @@ public class ViewPlanePanel extends ModulePanel {
                 Math.max(8, content.height - footerH)
             );
 
-            SesionesCliente sesiones = (server != null) ? server.getSesiones() : null;
-            int tamMaxGrupo = (server != null) ? Math.max(1, server.getTamMaxGrupo()) : 1;
+            SesionesCliente sesiones = (server != null)
+                ? server.getSesiones()
+                : null;
 
-            Socket[] sockets = (sesiones != null) ? sesiones.getSocketsTCP() : null;
-            float[] xs = (sesiones != null) ? sesiones.getCoordX() : null;
-            float[] ys = (sesiones != null) ? sesiones.getCoordY() : null;
+            int tamMaxGrupo = (server != null)
+                ? Math.max(1, server.getTamMaxGrupo())
+                : 1;
 
-            int maxId = (sesiones != null && sockets != null && xs != null && ys != null)
+            Socket[] sockets = (sesiones != null)
+                ? sesiones.getSocketsTCP()
+                : null;
+
+            float[] xs = (sesiones != null)
+                ? sesiones.getCoordX()
+                : null;
+
+            float[] ys = (sesiones != null)
+                ? sesiones.getCoordY()
+                : null;
+
+            int maxId = (sockets != null && xs != null && ys != null)
                 ? Math.min(
-                    sesiones.getMaxIdRegistrado(),
-                    Math.min(sockets.length, Math.min(xs.length, ys.length)) - 1
-                )
+                    sockets.length,
+                    Math.min(xs.length, ys.length)
+                ) - 1
                 : -1;
 
-            int groupCount = resolveGroupCount(sesiones, tamMaxGrupo, maxId);
-            int visibleCount = computeVisiblePlaneCount(planeArea, groupCount);
+            // Limpiar referencias a clientes desconectados.
+            if (sockets == null) {
+                hoveredClientId = -1;
+                selectedClientId = -1;
+            } else {
+                if (hoveredClientId >= 0
+                    && (hoveredClientId > maxId
+                    || sockets[hoveredClientId] == null)) {
+                    hoveredClientId = -1;
+                }
+
+                if (selectedClientId >= 0
+                    && (selectedClientId > maxId
+                    || sockets[selectedClientId] == null)) {
+                    selectedClientId = -1;
+                }
+            }
+
+            int groupCount = resolveGroupCount(sesiones);
+
+            int statusY = content.y + content.height - 2;
+
+            // Estado vacío.
+            if (groupCount <= 0) {
+                hoveredClientId = -1;
+                selectedClientId = -1;
+                planeScrollOffset = 0;
+
+                g2.setColor(Palette.PRIMARY_COLOR);
+
+                g2.drawString(
+                    "GRPS:0  GRP MAX:" + tamMaxGrupo + "  |  CLI:0",
+                    content.x,
+                    statusY
+                );
+
+                return;
+            }
+
+            int visibleCount = computeVisiblePlaneCount(
+                planeArea,
+                groupCount
+            );
+
             int maxOffset = Math.max(0, groupCount - visibleCount);
+
             if (planeScrollOffset > maxOffset) {
                 planeScrollOffset = maxOffset;
             }
+
             boolean hasScroll = maxOffset > 0;
 
             int firstGroup = planeScrollOffset;
             int lastGroup = firstGroup + visibleCount;
 
-            Rectangle frameRect = sharedPlaneBounds(planeArea, hasScroll);
+            Rectangle frameRect = sharedPlaneBounds(
+                planeArea,
+                hasScroll
+            );
+
             int inset = 5;
+
             int innerX = frameRect.x + inset;
             int innerY = frameRect.y + inset;
+
             int innerW = Math.max(8, frameRect.width - inset * 2);
             int innerH = Math.max(8, frameRect.height - inset * 2);
 
             Composite originalComposite = g2.getComposite();
+
             Path2D.Double framePath = new Path2D.Double();
+
             buildChamferedFrame(framePath, frameRect, 7.0);
 
             int midX = frameRect.x + frameRect.width / 2;
             int midY = frameRect.y + frameRect.height / 2;
-            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.22f));
-            g2.setColor(Palette.AMBER_DIM);
+
+            g2.setComposite(
+                AlphaComposite.getInstance(
+                    AlphaComposite.SRC_OVER,
+                    0.22f
+                )
+            );
+
+            g2.setColor(Palette.SECONDARY_COLOR);
             g2.setStroke(new BasicStroke(0.65f));
+
             g2.drawLine(innerX, midY, innerX + innerW, midY);
             g2.drawLine(midX, innerY, midX, innerY + innerH);
 
+            // Representación de los planos.
             for (int layer = 0; layer < visibleCount; layer++) {
-                double depthRatio = (visibleCount > 1) ? (layer / (double) (visibleCount - 1)) : 1.0;
+                double depthRatio = (visibleCount > 1)
+                    ? (layer / (double) (visibleCount - 1))
+                    : 1.0;
+
                 boolean isTopLayer = (layer == visibleCount - 1);
 
                 float fillAlpha = (float) (0.02 + 0.05 * depthRatio);
                 float strokeAlpha = (float) (0.20 + 0.65 * depthRatio);
 
-                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, fillAlpha));
-                g2.setColor(Palette.AMBER_DIM);
+                g2.setComposite(
+                    AlphaComposite.getInstance(
+                        AlphaComposite.SRC_OVER,
+                        fillAlpha
+                    )
+                );
+
+                g2.setColor(Palette.SECONDARY_COLOR);
                 g2.fill(framePath);
 
-                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, strokeAlpha));
-                g2.setColor(isTopLayer ? Palette.AMBER_PRIMARY : Palette.AMBER_DIM);
-                g2.setStroke(new BasicStroke(isTopLayer ? 1.2f : 0.75f));
+                g2.setComposite(
+                    AlphaComposite.getInstance(
+                        AlphaComposite.SRC_OVER,
+                        strokeAlpha
+                    )
+                );
+
+                g2.setColor(
+                    isTopLayer
+                        ? Palette.PRIMARY_COLOR
+                        : Palette.SECONDARY_COLOR
+                );
+
+                g2.setStroke(
+                    new BasicStroke(isTopLayer ? 1.2f : 0.75f)
+                );
+
                 g2.draw(framePath);
             }
 
             int hoveredGroup = -1;
 
-            if (hoveredClientId >= 0) {
+            if (hoveredClientId >= 0
+                && hoveredClientId <= maxId
+                && sockets != null
+                && sockets[hoveredClientId] != null) {
+
                 hoveredGroup = clientGroupIndex(
                     hoveredClientId,
                     tamMaxGrupo,
@@ -342,6 +518,7 @@ public class ViewPlanePanel extends ModulePanel {
             }
 
             int activeClients = 0;
+
             Ellipse2D.Double dot = new Ellipse2D.Double();
 
             if (sockets != null && xs != null && ys != null && maxId >= 0) {
@@ -349,21 +526,35 @@ public class ViewPlanePanel extends ModulePanel {
                     if (sockets[id] == null) {
                         continue;
                     }
-                    int gIdx = clientGroupIndex(id, tamMaxGrupo, groupCount);
+
+                    int gIdx = clientGroupIndex(
+                        id,
+                        tamMaxGrupo,
+                        groupCount
+                    );
+
                     if (gIdx < 0) {
                         continue;
                     }
 
                     activeClients++;
+
                     if (gIdx < firstGroup || gIdx >= lastGroup) {
                         continue;
                     }
 
                     int layer = gIdx - firstGroup;
-                    double depthRatio = (visibleCount > 1) ? (layer / (double) (visibleCount - 1)) : 1.0;
-                    boolean focused = (id == hoveredClientId) || (id == selectedClientId);
-                    boolean sameHoveredGroup = hoveredGroup >= 0 && gIdx == hoveredGroup;
 
+                    double depthRatio = (visibleCount > 1)
+                        ? (layer / (double) (visibleCount - 1))
+                        : 1.0;
+
+                    boolean focused =
+                        (id == hoveredClientId)
+                        || (id == selectedClientId);
+
+                    boolean sameHoveredGroup =
+                        hoveredGroup >= 0 && gIdx == hoveredGroup;
 
                     double px = innerX + clamp01(xs[id]) * innerW;
                     double py = innerY + (1.0 - clamp01(ys[id])) * innerH;
@@ -388,15 +579,35 @@ public class ViewPlanePanel extends ModulePanel {
                         radius = 1.7 + 1.1 * depthRatio;
                     }
 
-                    g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, ptAlpha));
-                    dot.setFrame(px - radius, py - radius, radius * 2.0, radius * 2.0);
+                    g2.setComposite(
+                        AlphaComposite.getInstance(
+                            AlphaComposite.SRC_OVER,
+                            ptAlpha
+                        )
+                    );
 
-                    g2.setColor((focused || sameHoveredGroup) ? Palette.AMBER_PRIMARY : Palette.AMBER_DIM);
+                    dot.setFrame(
+                        px - radius,
+                        py - radius,
+                        radius * 2.0,
+                        radius * 2.0
+                    );
+
+                    g2.setColor(
+                        (focused || sameHoveredGroup)
+                            ? Palette.PRIMARY_COLOR
+                            : Palette.SECONDARY_COLOR
+                    );
+
                     g2.fill(dot);
 
                     if (focused || sameHoveredGroup || radius >= 1.8) {
-                        g2.setColor(Palette.AMBER_PRIMARY);
-                        g2.setStroke(new BasicStroke(focused ? 1.5f : 0.75f));
+                        g2.setColor(Palette.PRIMARY_COLOR);
+
+                        g2.setStroke(
+                            new BasicStroke(focused ? 1.5f : 0.75f)
+                        );
+
                         g2.draw(dot);
                     }
                 }
@@ -404,44 +615,88 @@ public class ViewPlanePanel extends ModulePanel {
 
             g2.setComposite(originalComposite);
 
-            // Línea vertical de indicador de desplazamiento de ventana de planos
+            // Indicador vertical de desplazamiento.
             if (hasScroll) {
                 int trackX = planeArea.x + planeArea.width - 4;
                 int trackY = frameRect.y + 4;
+
                 int trackH = Math.max(12, frameRect.height - 8);
 
                 g2.setStroke(new BasicStroke(1.0f));
-                g2.setColor(Palette.AMBER_DIM);
-                g2.drawLine(trackX, trackY, trackX, trackY + trackH);
+                g2.setColor(Palette.SECONDARY_COLOR);
 
-                int thumbH = Math.max(10, (int) Math.round((visibleCount / (double) groupCount) * trackH));
+                g2.drawLine(
+                    trackX,
+                    trackY,
+                    trackX,
+                    trackY + trackH
+                );
+
+                int thumbH = Math.max(
+                    10,
+                    (int) Math.round(
+                        (visibleCount / (double) groupCount) * trackH
+                    )
+                );
+
                 thumbH = Math.min(trackH, thumbH);
+
                 int scrollableTrack = Math.max(0, trackH - thumbH);
-                double progress = (maxOffset > 0) ? (planeScrollOffset / (double) maxOffset) : 0.0;
-                int thumbY = trackY + (int) Math.round(progress * scrollableTrack);
+
+                double progress = (maxOffset > 0)
+                    ? (planeScrollOffset / (double) maxOffset)
+                    : 0.0;
+
+                int thumbY = trackY + (int) Math.round(
+                    progress * scrollableTrack
+                );
 
                 g2.setStroke(new BasicStroke(2.2f));
-                g2.setColor(Palette.AMBER_PRIMARY);
-                g2.drawLine(trackX, thumbY, trackX, thumbY + thumbH);
+                g2.setColor(Palette.PRIMARY_COLOR);
+
+                g2.drawLine(
+                    trackX,
+                    thumbY,
+                    trackX,
+                    thumbY + thumbH
+                );
             }
 
-            int statusY = content.y + content.height - 2;
+            // Información del cliente seleccionado o bajo el cursor.
             int inspectId = -1;
+
             if (sockets != null && xs != null && ys != null && maxId >= 0) {
-                if (hoveredClientId >= 0 && hoveredClientId <= maxId && sockets[hoveredClientId] != null) {
+                if (hoveredClientId >= 0
+                    && hoveredClientId <= maxId
+                    && sockets[hoveredClientId] != null) {
+
                     inspectId = hoveredClientId;
-                } else if (selectedClientId >= 0 && selectedClientId <= maxId && sockets[selectedClientId] != null) {
+
+                } else if (selectedClientId >= 0
+                    && selectedClientId <= maxId
+                    && sockets[selectedClientId] != null) {
+
                     inspectId = selectedClientId;
                 }
             }
 
             String rangeSuffix = hasScroll
-                ? String.format("  RNG:%02d-%02d", firstGroup, Math.max(firstGroup, lastGroup - 1))
+                ? String.format(
+                    "  RNG:%02d-%02d",
+                    firstGroup,
+                    Math.max(firstGroup, lastGroup - 1)
+                )
                 : "";
 
             String status;
+
             if (inspectId >= 0) {
-                int gIdx = clientGroupIndex(inspectId, tamMaxGrupo, groupCount);
+                int gIdx = clientGroupIndex(
+                    inspectId,
+                    tamMaxGrupo,
+                    groupCount
+                );
+
                 status = String.format(
                     "ID:%03d  G:%02d  X:%.2f Y:%.2f  |  CLI:%d%s",
                     inspectId,
@@ -451,12 +706,20 @@ public class ViewPlanePanel extends ModulePanel {
                     activeClients,
                     rangeSuffix
                 );
+
             } else {
-                status = String.format("GRPS:%d  GRP MAX:%d  |  CLI:%d%s", groupCount, tamMaxGrupo, activeClients, rangeSuffix);
+                status = String.format(
+                    "GRPS:%d  GRP MAX:%d  |  CLI:%d%s",
+                    groupCount,
+                    tamMaxGrupo,
+                    activeClients,
+                    rangeSuffix
+                );
             }
 
-            g2.setColor(Palette.AMBER_PRIMARY);
+            g2.setColor(Palette.PRIMARY_COLOR);
             g2.drawString(status, content.x, statusY);
+
         } finally {
             g2.dispose();
         }

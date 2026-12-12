@@ -377,7 +377,7 @@ public class ViewClusterPanel extends ModulePanel {
                 hoveredClientId = -1;
                 selectedClientId = -1;
 
-                g2.setColor(Palette.AMBER_PRIMARY);
+                g2.setColor(Palette.PRIMARY_COLOR);
 
                 g2.drawString(
                     "GROUPS:0  GROUP MAX:" + tamMaxGrupo + "  |  CLI:0",
@@ -394,7 +394,7 @@ public class ViewClusterPanel extends ModulePanel {
 
             // Marcas centrales de cada grupo.
             g2.setStroke(new BasicStroke(0.75f));
-            g2.setColor(Palette.AMBER_DIM);
+            g2.setColor(Palette.SECONDARY_COLOR);
 
             int markHalf = (layout.spread >= 10.0) ? 2 : 1;
 
@@ -472,14 +472,14 @@ public class ViewClusterPanel extends ModulePanel {
 
                     g2.setColor(
                         focused
-                            ? Palette.AMBER_PRIMARY
-                            : Palette.AMBER_DIM
+                            ? Palette.PRIMARY_COLOR
+                            : Palette.SECONDARY_COLOR
                     );
 
                     g2.fill(dot);
 
                     if (rDot >= 1.5 || focused) {
-                        g2.setColor(Palette.AMBER_PRIMARY);
+                        g2.setColor(Palette.PRIMARY_COLOR);
 
                         g2.setStroke(
                             new BasicStroke(focused ? 1.4f : 0.8f)
@@ -535,7 +535,7 @@ public class ViewClusterPanel extends ModulePanel {
                 );
             }
 
-            g2.setColor(Palette.AMBER_PRIMARY);
+            g2.setColor(Palette.PRIMARY_COLOR);
             g2.drawString(status, content.x, statusY);
 
         } finally {

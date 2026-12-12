@@ -13,6 +13,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -68,7 +69,7 @@ public class ServerUI extends JFrame {
         setSize(1280, 800);
         setLocationRelativeTo(null);
 
-        rootPanel.setBackground(Palette.BG_DARK);
+        rootPanel.setBackground(Palette.BG_COLOR);
         setContentPane(rootPanel);
         
         configureCommandField();
@@ -114,12 +115,16 @@ public class ServerUI extends JFrame {
         });
     }
 
-    private void configureCommandField() {
-        commandField.setBackground(Palette.BG_ELEVATED);
-        commandField.setForeground(Palette.AMBER_PRIMARY);
-        commandField.setCaretColor(Palette.AMBER_PRIMARY);
+    private void repaintCommandField() {
+        commandField.setBackground(Palette.BG_SECONDARY_COLOR);
+        commandField.setForeground(Palette.PRIMARY_COLOR);
+        commandField.setCaretColor(Palette.PRIMARY_COLOR);
         commandField.setFont(Palette.FONT_BODY);
-        commandField.setBorder(BorderFactory.createLineBorder(Palette.AMBER_PRIMARY, 1));
+        commandField.setBorder(BorderFactory.createLineBorder(Palette.PRIMARY_COLOR, 1));
+    }
+
+    private void configureCommandField() {
+        repaintCommandField();
         commandField.setText(CMD_PREFIX);
         commandField.setCaretPosition(CMD_PREFIX.length());
 
@@ -296,10 +301,31 @@ public class ServerUI extends JFrame {
         commandField.setBounds(gap, cmdY, w - gap * 2, cmdHeight);
     }
 
+    private void appendWrappedList(String prefix, String[] items, int maxChars) {
+        StringBuilder line = new StringBuilder(prefix);
+
+        for (String item : items) {
+            String separator = line.length() > prefix.length() ? "  |  " : "";
+
+            if (line.length() + separator.length() + item.length() > maxChars
+                    && line.length() > prefix.length()) {
+                EventHandler.append(line.toString());
+                line = new StringBuilder(" ");
+                separator = "";
+            }
+
+            line.append(separator).append(item);
+        }
+
+        if (line.length() > 0) {
+            EventHandler.append(line.toString());
+        }
+    }
+
     private void processedCommand(String command) {
         ArrayList<String> args = new ArrayList<>();
 
-        args.addAll(List.of(command.trim().split("\\s+")));
+        args.addAll(List.of(command.trim().toLowerCase().split("\\s+")));
 
         switch (args.get(0)) {
             case "show": {
@@ -319,6 +345,11 @@ public class ServerUI extends JFrame {
                     EventHandler.append("[CMD] Displaying " + moduleName + " in " + slotName);
                 } catch (IllegalArgumentException e) {
                     EventHandler.append("[CMD][ERR] Invalid module or slot: " + moduleName + ", " + slotName);
+                    EventHandler.append("Available slots: " +Arrays.stream(SlotType.values()).map(Enum::name)
+                            .collect(Collectors.joining("  |  ")));
+
+                    appendWrappedList("Available modules:  ", Arrays.stream(ModuleType.values()).map(Enum::name)
+                    .toArray(String[]::new), 55);
                 }
                 break;
             }
@@ -329,13 +360,13 @@ public class ServerUI extends JFrame {
                 }
                 String slot1Name = args.get(1).toUpperCase();
                 String slot2Name = args.get(2).toUpperCase();
-                if (slot1Name.equals(slot2Name)) {
-                    EventHandler.append("[CMD][ERR] Cannot swap the same slot: " + slot1Name);
-                    break;
-                }
                 try {
                     SlotType slot1 = SlotType.valueOf(slot1Name);
                     SlotType slot2 = SlotType.valueOf(slot2Name);
+                    if (slot1Name.equals(slot2Name)) {
+                        EventHandler.append("[CMD][ERR] Cannot swap the same slot: " + slot1Name);
+                        break;
+                    }
                     ModulePanel module1 = getSlotView(slot1);
                     ModulePanel module2 = getSlotView(slot2);
                     setSlotView(slot1, module2);
@@ -343,6 +374,8 @@ public class ServerUI extends JFrame {
                     EventHandler.append("[CMD] Swapped slots: " + slot1Name + " <-> " + slot2Name);
                 } catch (IllegalArgumentException e) {
                     EventHandler.append("[CMD][ERR] Invalid slots names: " + slot1Name + ", " + slot2Name);
+                    EventHandler.append("Available slots: " +Arrays.stream(SlotType.values()).map(Enum::name)
+                            .collect(Collectors.joining("  |  ")));
                 }
                 break;
             case "copy":
@@ -382,8 +415,12 @@ public class ServerUI extends JFrame {
                     EventHandler.append("[CMD] Filter " + event + " -> " + state.toUpperCase());
                 } catch (Exception e) {
                     EventHandler.append("[CMD][ERR] Unknown event filter: " + event);
+                    String filtros = Arrays.stream(EventHandler.Tag.values())
+                        .map(tag -> tag.name().replace('_', '.'))
+                        .collect(Collectors.joining("  |  "));
+
+                    EventHandler.append("Available filters: " + filtros);
                 }
-                break;
             }
             case "kick": {
                 boolean endedSim = args.contains("--ended-sim") || args.contains("-e");
@@ -629,6 +666,7 @@ public class ServerUI extends JFrame {
                 EventHandler.append("[SYSTEM] SYSTEM CONTROL");
                 EventHandler.append(" help                     Display this reference");
                 EventHandler.append(" exit                     Shutdown application");
+                EventHandler.append(" theme <theme>            Change theme");
 
                 EventHandler.append("----------------------------------------");
 
@@ -637,21 +675,42 @@ public class ServerUI extends JFrame {
                         .map(Enum::name)
                         .collect(Collectors.joining("  |  ")));
 
-                EventHandler.append("[MODULES]");
-                EventHandler.append(" " + Arrays.stream(ModuleType.values())
-                        .map(Enum::name)
-                        .collect(Collectors.joining("  |  ")));
 
-                EventHandler.append("----------------------------------------");
-                EventHandler.append("[FILTERS] AVAILABLE EVENT FILTERS");
+                EventHandler.append("[MODULES]");
+                appendWrappedList(" ", Arrays.stream(ModuleType.values())
+                    .map(Enum::name)
+                    .toArray(String[]::new), 55);
+
+                EventHandler.append("[FILTERS]");
 
                 String filtros = Arrays.stream(EventHandler.Tag.values())
                         .map(tag -> tag.name().replace('_', '.'))
                         .collect(Collectors.joining("  |  "));
 
                 EventHandler.append(" " + filtros);
+
+                EventHandler.append("[THEMES]");
+                EventHandler.append(" " + Palette.getThemeNames().stream()
+                        .collect(Collectors.joining("  | ")));
                 break;
             }
+            case "theme":
+                if (args.size() < 2) {
+                    EventHandler.append("[CMD][ERR] Usage: theme <name>");
+                    break;
+                }
+
+                String themeName = args.get(1).toUpperCase();
+
+                if (Palette.setTheme(themeName)) {
+                    EventHandler.append("[CMD] Theme changed: " + Palette.getThemeName());
+                    rootPanel.repaint();
+                } else {
+                    EventHandler.append("[CMD][ERR] Invalid theme name: " + themeName);
+                    EventHandler.append("[CMD] Available themes: " +
+                        String.join("  |  ", Palette.getThemeNames()));
+                }
+                break;
             case "clear":
                 EventHandler.clear();
                 break;
@@ -667,5 +726,6 @@ public class ServerUI extends JFrame {
         }
 
         repaintActiveViews();
+        repaintCommandField();
     }
 }

@@ -246,11 +246,11 @@ public class GroupGridPanel extends ModulePanel {
 
                     buildCrystal(crystalPath, cx, cy, spec.rx, spec.ry, spec.ry, spec.bodyHalf);
 
-                    g2.setColor(Palette.BG_DARK);
+                    g2.setColor(Palette.BG_COLOR);
                     g2.fill(crystalPath);
 
                     if (ratio > 0.0) {
-                        g2.setColor(Palette.AMBER_DIM);
+                        g2.setColor(Palette.SECONDARY_COLOR);
                         if (proportional && ratio < 1.0) {
                             Shape oldClip = g2.getClip();
                             double totalH = 2.0 * spec.ry;
@@ -286,15 +286,15 @@ public class GroupGridPanel extends ModulePanel {
                         if (focused) {
                             Area ringArea = new Area(crystalPath);
                             ringArea.subtract(new Area(innerCrystalPath));
-                            g2.setColor(Palette.AMBER_PRIMARY);
+                            g2.setColor(Palette.PRIMARY_COLOR);
                             g2.fill(ringArea);
                         }
                     } else if (focused) {
-                        g2.setColor(Palette.AMBER_PRIMARY);
+                        g2.setColor(Palette.PRIMARY_COLOR);
                         g2.fill(crystalPath);
                     }
 
-                    g2.setColor(Palette.AMBER_PRIMARY);
+                    g2.setColor(Palette.PRIMARY_COLOR);
                     g2.draw(crystalPath);
                     if (hasInner) {
                         g2.draw(innerCrystalPath);
@@ -311,7 +311,7 @@ public class GroupGridPanel extends ModulePanel {
                 ? String.format("G%03d: %d/%d  |  CLI:%d", focusIdx, Math.max(0, groups.get(focusIdx)), maxGrupo, totalClientes)
                 : String.format("GRP:%d  MAX:%d  |  CLI:%d", groups.size(), maxGrupo, totalClientes);
 
-            g2.setColor(Palette.AMBER_PRIMARY);
+            g2.setColor(Palette.PRIMARY_COLOR);
             g2.drawString(status, content.x, statusY);
         } finally {
             g2.dispose();

@@ -9,7 +9,7 @@ class Slot extends JPanel {
 
     Slot() {
         super(new BorderLayout());
-        setBackground(Palette.BG_ELEVATED);
+        setBackground(Palette.BG_SECONDARY_COLOR);
         setOpaque(true);
     }
 

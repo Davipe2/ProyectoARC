@@ -390,7 +390,7 @@ public class ViewPolarPanel extends ModulePanel {
                 selectedClientId = -1;
                 ringScrollOffset = 0;
 
-                g2.setColor(Palette.AMBER_PRIMARY);
+                g2.setColor(Palette.PRIMARY_COLOR);
 
                 g2.drawString(
                     "GRPS:0  GRP MAX:" + tamMaxGrupo + "  |  CLI:0",
@@ -425,7 +425,7 @@ public class ViewPolarPanel extends ModulePanel {
                 : 0.9f;
 
             g2.setStroke(new BasicStroke(ringStroke));
-            g2.setColor(Palette.AMBER_DIM);
+            g2.setColor(Palette.SECONDARY_COLOR);
 
             Ellipse2D.Double circle = new Ellipse2D.Double();
 
@@ -496,14 +496,14 @@ public class ViewPolarPanel extends ModulePanel {
 
                     g2.setColor(
                         focused
-                            ? Palette.AMBER_PRIMARY
-                            : Palette.AMBER_DIM
+                            ? Palette.PRIMARY_COLOR
+                            : Palette.SECONDARY_COLOR
                     );
 
                     g2.fill(dot);
 
                     if (rDot >= 1.5 || focused) {
-                        g2.setColor(Palette.AMBER_PRIMARY);
+                        g2.setColor(Palette.PRIMARY_COLOR);
 
                         g2.setStroke(
                             new BasicStroke(focused ? 1.4f : 0.8f)
@@ -545,7 +545,7 @@ public class ViewPolarPanel extends ModulePanel {
                         - progress * scrollableDeg;
 
                     g2.setStroke(new BasicStroke(1.0f));
-                    g2.setColor(Palette.AMBER_DIM);
+                    g2.setColor(Palette.SECONDARY_COLOR);
 
                     g2.draw(new Arc2D.Double(
                         layout.cx - arcR,
@@ -558,7 +558,7 @@ public class ViewPolarPanel extends ModulePanel {
                     ));
 
                     g2.setStroke(new BasicStroke(2.2f));
-                    g2.setColor(Palette.AMBER_PRIMARY);
+                    g2.setColor(Palette.PRIMARY_COLOR);
 
                     g2.draw(new Arc2D.Double(
                         layout.cx - arcR,
@@ -628,7 +628,7 @@ public class ViewPolarPanel extends ModulePanel {
                 );
             }
 
-            g2.setColor(Palette.AMBER_PRIMARY);
+            g2.setColor(Palette.PRIMARY_COLOR);
             g2.drawString(status, content.x, statusY);
 
         } finally {
