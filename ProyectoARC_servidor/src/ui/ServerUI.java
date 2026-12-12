@@ -542,6 +542,51 @@ public class ServerUI extends JFrame {
                 );
                 break;
             }
+            case "start": {
+                if (args.size() > 3) {
+                    EventHandler.append("[CMD][ERR] Usage: start | start <clientId> | start <first_client> <last_client>");
+                    break;
+                }
+
+                if (args.size() == 1) {
+                    int enviados = server.iniciarSimulacion();
+                    if (enviados <= 0) {
+                        EventHandler.append("[CMD][ERR] No waiting clients available to start simulation");
+                    } else {
+                        EventHandler.append("[CMD] Simulation started for " + enviados + " waiting client(s) [ALL]");
+                    }
+                    break;
+                }
+
+                int firstId;
+                int lastId;
+                try {
+                    firstId = Integer.parseInt(args.get(1));
+                    lastId = (args.size() == 3) ? Integer.parseInt(args.get(2)) : firstId;
+                } catch (NumberFormatException e) {
+                    EventHandler.append("[CMD][ERR] Invalid client ID range: " + String.join(" ", args.subList(1, args.size())));
+                    break;
+                }
+
+                if (firstId < 0 || lastId < 0 || firstId > lastId) {
+                    EventHandler.append("[CMD][ERR] Invalid client ID range: [" + firstId + ".." + lastId + "]");
+                    break;
+                }
+
+                int enviados = server.iniciarSimulacion(firstId, lastId);
+                if (enviados <= 0) {
+                    if (firstId == lastId) {
+                        EventHandler.append("[CMD][ERR] Client ID not eligible to start simulation: " + firstId);
+                    } else {
+                        EventHandler.append("[CMD][ERR] No eligible waiting clients in range [" + firstId + ".." + lastId + "]");
+                    }
+                } else if (firstId == lastId) {
+                    EventHandler.append("[CMD] Simulation started for client ID: " + firstId);
+                } else {
+                    EventHandler.append("[CMD] Simulation started for " + enviados + " client(s) in range [" + firstId + ".." + lastId + "]");
+                }
+                break;
+            }
             case "clear":
                 EventHandler.clear();
                 break;

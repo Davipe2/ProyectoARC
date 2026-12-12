@@ -13,14 +13,10 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 
 public class Servidor {
-    private int n;
-    private int v;
-    private int tam_max_grupo = 10;
+    private int tam_max_grupo;
     private boolean activo;
 
     private final SesionesCliente sesiones;
-
-    private volatile boolean inicioSimulacion = false;
 
     private final int puertoTCP;
     private final int puertoUDP;
@@ -34,7 +30,7 @@ public class Servidor {
     private final ByteBuffer bufferEntrada = ByteBuffer.wrap(arrayEntrada);
     private final ByteBuffer bufferSalida = ByteBuffer.allocate(1024);
 
-    public Servidor(int _n, int _v) {
+    public Servidor(int _v) {
         puertoTCP = 5000;
         puertoUDP = 7001;
 
@@ -43,8 +39,6 @@ public class Servidor {
         } catch (Exception e) {}
 
         activo = true;
-        n = _n;
-        v = _v;
         tam_max_grupo = _v;
         this.sesiones = new SesionesCliente(tam_max_grupo);
 
@@ -178,22 +172,6 @@ public class Servidor {
             } catch (IOException e) {
                 System.err.println("Error procesando nuevo cliente: " + e.getMessage());
             }
-
-            try {
-                if (!inicioSimulacion && sesiones.getTotalOcupados() >= n) {
-                    int maxId = sesiones.getMaxIdRegistrado();
-                    Socket[] sockets = sesiones.getSocketsTCP();
-                    PaqueteInicioSimulacion inicioMsg = new PaqueteInicioSimulacion(this.tam_max_grupo);
-                    for (int i = 0; i <= maxId; i++) {
-                        if (sockets[i] != null) {
-                            sesiones.enviarPaqueteTCP(i, inicioMsg, bufferSalida);
-                        }
-                    }
-                    inicioSimulacion = true;
-                }
-            } catch (IOException e) {
-                System.err.println("Error al iniciar la simulacion: " + e.getMessage());
-            }
         }
     }
 
@@ -252,7 +230,8 @@ public class Servidor {
                 } catch (InterruptedException ignored) {}
             }
         } catch (Exception e) {
-            System.err.println("Fallo al inicializar serverSocket: " + e.getMessage());
+            System.err.println("Error bucle Escucha TCP : " );
+            e.printStackTrace();
         }
     }
 
@@ -295,7 +274,7 @@ public class Servidor {
                 try {
                     sesiones.enviarPaqueteTCP(i, actualizacion, bufferSalida);
                 } catch (IOException e) {
-                    System.err.println("No se pudo enviar actualización de grupo al cliente: " + i);
+                    System.err.println("No se pudo enviar actualizacion de grupo al cliente: " + i);
                 }
             }
         }
@@ -364,5 +343,44 @@ public class Servidor {
 
     public SesionesCliente getSesiones() {
         return sesiones;
+    }
+
+    public synchronized int iniciarSimulacion() {
+        int maxId = sesiones.getMaxIdRegistrado();
+        if (maxId < 0) {
+            return 0;
+        }
+        return iniciarSimulacion(0, maxId);
+    }
+
+    public synchronized int iniciarSimulacion(int firstId, int lastId) {
+        if (firstId < 0 || lastId < 0 || firstId > lastId) {
+            return 0;
+        }
+
+        int maxId = sesiones.getMaxIdRegistrado();
+        if (maxId < 0 || firstId > maxId) {
+            return 0;
+        }
+
+        int limiteSuperior = Math.min(lastId, maxId);
+        Socket[] sockets = sesiones.getSocketsTCP();
+        int enviados = 0;
+
+        for (int i = firstId; i <= limiteSuperior; i++) {
+            if (sockets[i] != null && !sesiones.getFinSimulacion(i)) {
+                try {
+                    sesiones.enviarPaqueteTCP(
+                        i,
+                        new PaqueteInicioSimulacion(sesiones.getTamGrupo(sesiones.getGrupo(i))),
+                        bufferSalida
+                    );
+                    enviados++;
+                } catch (IOException e) {
+                    System.err.println("Error al enviar inicio de simulacion al cliente " + i + ": " + e.getMessage());
+                }
+            }
+        }
+        return enviados;
     }
 }

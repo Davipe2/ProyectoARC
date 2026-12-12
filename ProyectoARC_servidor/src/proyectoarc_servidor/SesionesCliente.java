@@ -69,7 +69,7 @@ public class SesionesCliente {
         }
     }
 
-    public void registrar(int id, Socket socketTCP, int puertoUDP, float x, float y, float latencia) {
+    public synchronized void registrar(int id, Socket socketTCP, int puertoUDP, float x, float y, float latencia) {
         asegurarCapacidadId(id);
         int grupo = id / tamMaxGrupo;
 
