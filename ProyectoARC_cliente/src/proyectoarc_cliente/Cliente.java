@@ -19,6 +19,8 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 
+import java.util.concurrent.locks.ReentrantLock;
+
 public class Cliente implements Runnable {
     private int id;
     private int id_grupo;
@@ -26,6 +28,9 @@ public class Cliente implements Runnable {
     private int iteraciones;
     private int respuestas;
     private float[] coords = new float[2];
+    private final ReentrantLock lockTCP = new ReentrantLock();
+    private final ReentrantLock lockUDP = new ReentrantLock();
+    private InetAddress direccionServidor;
     
     private final boolean randomCoords = false;
     private final boolean continousCoords = true;
@@ -64,21 +69,19 @@ public class Cliente implements Runnable {
 
     @Override
     public void run() {
+        Thread hiloUDP = null;
         try {
-            // 1. Establecer conexion de transporte
             conectar();
 
-            // 2. Fase de Solicitar ID sincrona: solicitar acceso y esperar repuesta del servidor
             if (!solicitarID()) {
                 System.err.println("No se pudo completar el registro en el servidor.");
                 return;
             }
-            
-            // 3. Arrancamos el hilo dedicado exclusivamente a escuchar datagramas UDP
-            Thread hiloUDP = new Thread(this::bucleEscuchaUDP, "Hilo-UDP-" + this.id);
-            hiloUDP.start();
 
-            // 4. Fase asincrona: una vez registrados, escuchamos eventos del servidor
+            hiloUDP = Thread.ofVirtual()
+                    .name("Hilo-UDP-" + this.id)
+                    .start(this::bucleEscuchaUDP);
+
             bucleEscuchaTCP();
 
         } catch (IOException e) {
@@ -89,27 +92,37 @@ public class Cliente implements Runnable {
             System.err.println("Error inesperado en cliente: " + e.getMessage());
         } finally {
             cerrarRecursos();
+            if (hiloUDP != null) {
+                try {
+                    hiloUDP.join();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
         }
     }
-    
-    public synchronized void conectar() throws IOException {
-        if (this.socket != null && !this.socket.isClosed() && this.socket.isConnected()) {
-            return;
+
+    public void conectar() throws IOException {
+        lockTCP.lock();
+        try {
+            if (this.socket != null && !this.socket.isClosed() && this.socket.isConnected()) {
+                return;
+            }
+
+            this.direccionServidor = InetAddress.getByName(this.ip_servidor);
+
+            this.socketUDP = new DatagramSocket();
+            this.puertoUDP_local = this.socketUDP.getLocalPort();
+
+            this.socket = new Socket();
+            this.socket.connect(new InetSocketAddress(this.direccionServidor, this.puertoTCP_servidor), 5000);
+            this.socket.setTcpNoDelay(true);
+
+            this.streamEntrada = this.socket.getInputStream();
+            this.streamSalida = this.socket.getOutputStream();
+        } finally {
+            lockTCP.unlock();
         }
-
-        // Si falla aquí, lanza SocketException (subclase de IOException) hacia run()
-        this.socketUDP = new DatagramSocket();
-        this.puertoUDP_local = this.socketUDP.getLocalPort();
-
-        this.socket = new Socket();
-        this.socket.connect(new InetSocketAddress(this.ip_servidor, this.puertoTCP_servidor), 5000);
-        this.socket.setTcpNoDelay(true);
-
-        this.streamEntrada = this.socket.getInputStream();
-        this.streamSalida = this.socket.getOutputStream();
-        
-        //System.out.println("Conectado con exito a " + this.ip_servidor + ":" + getPuertoServidor());
-        //System.out.println("Puerto local asignado a este cliente: " + getPuertoLocal());
     }
 
     private boolean solicitarID() throws IOException {
@@ -378,42 +391,42 @@ public class Cliente implements Runnable {
         }
     }
 
-    public synchronized void enviarPaqueteTCP(Paquete paquete) throws IOException {
+    public void enviarPaqueteTCP(Paquete paquete) throws IOException {
+        lockTCP.lock();
+        try {
+            bufferTCPSalida.clear();
+            paquete.escribirEn(bufferTCPSalida);
+            bufferTCPSalida.flip();
 
-        // 1. Limpiamos punteros del buffer de salida
-        bufferTCPSalida.clear();
-
-        // 2. El paquete escribe su id y sus campos en el buffer
-        paquete.escribirEn(bufferTCPSalida);
-
-        // 3. Ajustamos limit a la posicion actual y volvemos position a 0
-        bufferTCPSalida.flip();
-
-        // 4. Enviamos exactamente los bytes escritos
-        streamSalida.write(bufferTCPSalida.array(), 0, bufferTCPSalida.limit());
-        streamSalida.flush(); // Asegura la salida inmediata hacia la tarjeta de red
-    }    
-    
-    public synchronized void enviarPaqueteUDP(Paquete paquete) throws IOException {
-        if (socketUDP == null || socketUDP.isClosed()) {
-            throw new IOException("Socket UDP cerrado o no inicializado.");
+            streamSalida.write(bufferTCPSalida.array(), 0, bufferTCPSalida.limit());
+            streamSalida.flush();
+        } finally {
+            lockTCP.unlock();
         }
-        
-        // 1. Limpiamos punteros y serializamos el paquete con ByteBuffer
-        bufferUDPSalida.clear();
-        paquete.escribirEn(bufferUDPSalida);
-        bufferUDPSalida.flip();
-        
-        // 2. Envolvemos el array en un datagrama indicando dirección y puerto de destino
-        DatagramPacket datagrama = new DatagramPacket(
-            bufferUDPSalida.array(),
-            bufferUDPSalida.limit(),
-            InetAddress.getByName(ip_servidor),
-            puertoUDP_servidor
-        );
-        
-        // 3. Emisión inmediata por la tarjeta de red
-        socketUDP.send(datagrama);
+    }  
+    
+    public void enviarPaqueteUDP(Paquete paquete) throws IOException {
+        lockUDP.lock();
+        try {
+            if (socketUDP == null || socketUDP.isClosed()) {
+                throw new IOException("Socket UDP cerrado o no inicializado.");
+            }
+
+            bufferUDPSalida.clear();
+            paquete.escribirEn(bufferUDPSalida);
+            bufferUDPSalida.flip();
+
+            DatagramPacket datagrama = new DatagramPacket(
+                bufferUDPSalida.array(),
+                bufferUDPSalida.limit(),
+                direccionServidor,
+                puertoUDP_servidor
+            );
+
+            socketUDP.send(datagrama);
+        } finally {
+            lockUDP.unlock();
+        }
     }
 
     public int getPuertoServidor() {

@@ -3,6 +3,8 @@ package proyectoarc_cliente;
 
 import java.util.Scanner;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 
 public class ManagerCliente {
@@ -26,12 +28,20 @@ public class ManagerCliente {
         return scanner.next();
     }
 
+
     public void crearClientes(String ipServidor, int n, int i) {
-        for (int j = 0; j < n; j++) {
-            Cliente c = new Cliente(ipServidor);
-            c.setIteraciones(i);
-            new Thread(c).start();
-            try { Thread.sleep(25); } catch (InterruptedException ignored) {}
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (int j = 0; j < n; j++) {
+                Cliente c = new Cliente(ipServidor);
+                c.setIteraciones(i);
+                executor.submit(c);
+                try {
+                    Thread.sleep(25);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
         }
     }
     
