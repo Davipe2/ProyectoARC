@@ -57,11 +57,6 @@ public class Cliente implements Runnable {
     public Cliente (String ip_servidor) {
         this.puertoTCP_servidor = 5000;
         this.ip_servidor = ip_servidor;
-        // Inicializacion del socket UDP local
-        try {
-            this.socketUDP = new DatagramSocket();
-            this.puertoUDP_local = this.socketUDP.getLocalPort();
-        } catch (Exception e) {}
         activo = true;
         respuestas = 0;
         coords = generateRandomCoords();
@@ -99,19 +94,20 @@ public class Cliente implements Runnable {
     
     public synchronized void conectar() throws IOException {
         if (this.socket != null && !this.socket.isClosed() && this.socket.isConnected()) {
-            return; // Ya esta activo
+            return;
         }
 
-        this.socket = new Socket();
-        // Conexion con timeout para evitar que el hilo se quede colgado indefinidamente
-        this.socket.connect(new InetSocketAddress(this.ip_servidor, this.puertoTCP_servidor), 5000);
+        // Si falla aquí, lanza SocketException (subclase de IOException) hacia run()
+        this.socketUDP = new DatagramSocket();
+        this.puertoUDP_local = this.socketUDP.getLocalPort();
 
-        // Desactiva el algoritmo de Nagle para enviar paquetes pequennos de inmediato sin latencia annadida
+        this.socket = new Socket();
+        this.socket.connect(new InetSocketAddress(this.ip_servidor, this.puertoTCP_servidor), 5000);
         this.socket.setTcpNoDelay(true);
 
         this.streamEntrada = this.socket.getInputStream();
         this.streamSalida = this.socket.getOutputStream();
-
+        
         //System.out.println("Conectado con exito a " + this.ip_servidor + ":" + getPuertoServidor());
         //System.out.println("Puerto local asignado a este cliente: " + getPuertoLocal());
     }
@@ -439,11 +435,15 @@ public class Cliente implements Runnable {
     private void cerrarRecursos() {
         activo = false;
         try {
-            if (!socket.isClosed()) {
-                socket.close();
+            if (this.socket != null && !this.socket.isClosed()) {
+                this.socket.close();
             }
         } catch (IOException ignored) {}
-        System.out.println("Cliente " + this.id + " desactivo y recursos liberados.");
+
+        if (this.socketUDP != null && !this.socketUDP.isClosed()) {
+            this.socketUDP.close();
+        }
+        System.out.println("Cliente " + this.id + " desactivado y recursos liberados.");
     }
     
     public void updateCoords() {
