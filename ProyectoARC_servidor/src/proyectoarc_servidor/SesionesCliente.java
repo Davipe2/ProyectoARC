@@ -226,8 +226,12 @@ public class SesionesCliente {
     }
 
     public int getNumGruposActivos() {
-        if (maxIdRegistrado < 0) return 0;
-        return (maxIdRegistrado / tamMaxGrupo) + 1;
+        for (int id = socketsTCP.length - 1; id >= 0; id--) {
+            if (socketsTCP[id] != null) {
+                return (id / tamMaxGrupo) + 1;
+            }
+        }
+        return 0;
     }
 
     // Siguiente id libre a partir de un id inicial (por ejemplo idGrupo * tamMaxGrupo)

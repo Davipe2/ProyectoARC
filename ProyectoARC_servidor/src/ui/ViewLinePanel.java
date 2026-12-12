@@ -90,14 +90,9 @@ public class ViewLinePanel extends ModulePanel {
         repaint();
     }
 
-    private int resolveGroupCount(SesionesCliente sesiones, int tamMaxGrupo, int maxId) {
-        int groupsFromSesiones = (sesiones != null) ? sesiones.getNumGruposActivos() : 0;
-        int groupsFromMaxId = (maxId >= 0)
-            ? (maxId / Math.max(1, tamMaxGrupo)) + 1
-            : 1;
-
-        int total = Math.max(1, Math.max(groupsFromSesiones, groupsFromMaxId));
-        return Math.min(total, MAX_SUPPORTED_GROUPS);
+    private int resolveGroupCount(SesionesCliente sesiones) {
+        if (sesiones == null) return 0;
+        return Math.min(sesiones.getNumGruposActivos(), MAX_SUPPORTED_GROUPS);
     }
 
     private int clientGroupIndex(int clientId, int tamMaxGrupo, int groupCount) {
@@ -179,13 +174,13 @@ public class ViewLinePanel extends ModulePanel {
 
         Socket[] sockets = sesiones.getSocketsTCP();
         float[] xs = sesiones.getCoordX();
-        int maxId = Math.min(sesiones.getMaxIdRegistrado(), Math.min(sockets.length, xs.length) - 1);
+        int maxId = Math.min(sockets.length, xs.length) - 1;
         if (maxId < 0) {
             return -1;
         }
 
         int tamMaxGrupo = Math.max(1, server.getTamMaxGrupo());
-        int groupCount = resolveGroupCount(sesiones, tamMaxGrupo, maxId);
+        int groupCount = resolveGroupCount(sesiones);
         int visibleRows = Math.max(1, (int) Math.floor(linesArea.height / MIN_ROW_HEIGHT));
         int maxOffset = Math.max(0, groupCount - visibleRows);
         int clampedOffset = Math.min(groupScrollOffset, maxOffset);
@@ -251,10 +246,10 @@ public class ViewLinePanel extends ModulePanel {
             Socket[] sockets = (sesiones != null) ? sesiones.getSocketsTCP() : null;
             float[] xs = (sesiones != null) ? sesiones.getCoordX() : null;
             int maxId = (sesiones != null && sockets != null && xs != null)
-                ? Math.min(sesiones.getMaxIdRegistrado(), Math.min(sockets.length, xs.length) - 1)
+                ? Math.min(sockets.length, xs.length) - 1
                 : -1;
 
-            int groupCount = resolveGroupCount(sesiones, tamMaxGrupo, maxId);
+            int groupCount = resolveGroupCount(sesiones);
             int visibleRows = Math.max(1, (int) Math.floor(linesArea.height / MIN_ROW_HEIGHT));
             int maxOffset = Math.max(0, groupCount - visibleRows);
             if (groupScrollOffset > maxOffset) {
