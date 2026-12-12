@@ -307,10 +307,25 @@ public class GroupGridPanel extends ModulePanel {
                 ? hoveredGroup
                 : ((selectedGroup >= 0 && selectedGroup < groups.size()) ? selectedGroup : -1);
 
-            String status = (focusIdx >= 0)
-                ? String.format("G%03d: %d/%d  |  CLI:%d", focusIdx, Math.max(0, groups.get(focusIdx)), maxGrupo, totalClientes)
-                : String.format("GRP:%d  MAX:%d  |  CLI:%d", groups.size(), maxGrupo, totalClientes);
+            int ocupadosEnGrupos = 0;
+            for (int ocup : groups) {
+                ocupadosEnGrupos += Math.max(0, ocup);
+            }
+            int capacidadGrupos = groups.size() * maxGrupo;
+            int avgPct = (capacidadGrupos > 0)
+                ? (int) Math.round((ocupadosEnGrupos * 100.0) / capacidadGrupos)
+                : 0;
 
+            String status;
+            if (focusIdx >= 0) {
+                int ocupGrupo = Math.max(0, groups.get(focusIdx));
+                int grpPct = (maxGrupo > 0)
+                    ? (int) Math.round((ocupGrupo * 100.0) / maxGrupo)
+                    : 0;
+                status = String.format("G%03d: %d/%d (%d%%)  |  CLI:%d", focusIdx, ocupGrupo, maxGrupo, grpPct, totalClientes);
+            } else {
+                status = String.format("GRP:%d  MAX:%d  AVG:%d%%  |  CLI:%d", groups.size(), maxGrupo, avgPct, totalClientes);
+            }
             g2.setColor(Palette.PRIMARY_COLOR);
             g2.drawString(status, content.x, statusY);
         } finally {

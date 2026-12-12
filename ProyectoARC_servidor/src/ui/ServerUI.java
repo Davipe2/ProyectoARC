@@ -599,9 +599,9 @@ public class ServerUI extends JFrame {
                     int enviados = server.iniciarSimulacion();
                     int totalIniciados = server.totalSimulacionesIniciadas();
                     if (enviados <= 0) {
-                        EventHandler.append("[CMD][ERR] No waiting clients available to start simulation (total started: " + totalIniciados + ")");
+                        EventHandler.append("[CMD][ERR] No waiting clients available to start simulation. Total started: " + totalIniciados);
                     } else {
-                        EventHandler.append("[CMD] Simulation started for " + enviados + " waiting client(s) [ALL] (total started: " + totalIniciados + ")");
+                        EventHandler.append("[CMD] Simulation started for " + enviados + " waiting client(s). Total started: " + totalIniciados);
                     }
                     break;
                 }
