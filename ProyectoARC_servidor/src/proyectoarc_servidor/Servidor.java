@@ -39,6 +39,9 @@ public class Servidor {
 
         try {
             this.socketUDP = new DatagramSocket(this.puertoUDP);
+            this.socketUDP.setReceiveBufferSize(8 * 1024 * 1024); // 8 MB
+            this.socketUDP.setSendBufferSize(8 * 1024 * 1024);
+            System.out.println("UDP RCVBUF real: " + this.socketUDP.getReceiveBufferSize());
         } catch (Exception e) {}
 
         activo = true;
