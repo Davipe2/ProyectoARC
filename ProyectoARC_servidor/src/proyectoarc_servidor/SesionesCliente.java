@@ -9,7 +9,9 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.Socket;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 
 public class SesionesCliente {
     public static final int CAPACIDAD_INICIAL = 1 << 16; // 2^16 = 65536
@@ -25,7 +27,7 @@ public class SesionesCliente {
     private float[] coordY;
     private float[] latencias;
     private int[] ocupadosPorGrupo;
-    private boolean[] finSimulacion;
+    private boolean[] simulacionIniciada;
     private ByteBuffer[] buffersTCP;
 
     public SesionesCliente(int tamMaxGrupo) {
@@ -38,7 +40,7 @@ public class SesionesCliente {
         this.coordX = new float[CAPACIDAD_INICIAL];
         this.coordY = new float[CAPACIDAD_INICIAL];
         this.latencias = new float[CAPACIDAD_INICIAL];
-        this.finSimulacion = new boolean[CAPACIDAD_INICIAL];
+        this.simulacionIniciada = new boolean[CAPACIDAD_INICIAL];
 
         int numGruposIniciales = Math.max(1, (CAPACIDAD_INICIAL + tamMaxGrupo - 1) / tamMaxGrupo);
         this.ocupadosPorGrupo = new int[numGruposIniciales];
@@ -62,7 +64,7 @@ public class SesionesCliente {
             this.coordX = Arrays.copyOf(this.coordX, nuevaCapacidad);
             this.coordY = Arrays.copyOf(this.coordY, nuevaCapacidad);
             this.latencias = Arrays.copyOf(this.latencias, nuevaCapacidad);
-            this.finSimulacion = Arrays.copyOf(this.finSimulacion, nuevaCapacidad);
+            this.simulacionIniciada = Arrays.copyOf(this.simulacionIniciada, nuevaCapacidad);
             int anteriorCapacidad = this.buffersTCP.length;
             this.buffersTCP = Arrays.copyOf(this.buffersTCP, nuevaCapacidad);
             for (int i = anteriorCapacidad; i < nuevaCapacidad; i++) {
@@ -95,7 +97,7 @@ public class SesionesCliente {
         coordX[id] = x;
         coordY[id] = y;
         latencias[id] = latencia;
-        this.finSimulacion[id] = false;
+        this.simulacionIniciada[id] = false;
     }
 
     public void setCoords(int id, float x, float y) {
@@ -118,7 +120,7 @@ public class SesionesCliente {
             coordX[id] = 0.0f;
             coordY[id] = 0.0f;
             latencias[id] = 0.0f;
-            this.finSimulacion[id] = false;
+            this.simulacionIniciada[id] = false;
             int grupo = id / tamMaxGrupo;
             ocupadosPorGrupo[grupo]--;
             totalOcupados--;
@@ -134,15 +136,15 @@ public class SesionesCliente {
         return buffersTCP[id];
     }
 
-    public void setFinSimulacion(int id, boolean finSimulacion) {
+    public void setSimulacionIniciada(int id, boolean simulacionIniciada) {
         if (id >= 0 && id < socketsTCP.length && socketsTCP[id] != null) {
-            this.finSimulacion[id] = finSimulacion;
+            this.simulacionIniciada[id] = simulacionIniciada;
         }
     }
 
-    public boolean getFinSimulacion(int id) {
+    public boolean getSimulacionIniciada(int id) {
         if (id >= 0 && id < socketsTCP.length && socketsTCP[id] != null) {
-            return this.finSimulacion[id];
+            return this.simulacionIniciada[id];
         }
         return false;
     }
@@ -154,7 +156,7 @@ public class SesionesCliente {
         return ocupadosPorGrupo[grupo];
     }
 
-    public synchronized int getGrupo(int id) {
+    public int getGrupo(int id) {
         return id / tamMaxGrupo;
     }
 
@@ -175,9 +177,48 @@ public class SesionesCliente {
         return coordY;
     }
 
-    public float[] getLatencias() {
-        return latencias;
+    public float getLatenciaMedia() {
+        float suma = 0.0f;
+        int contados = 0;
+
+        for (int i = 0; i <= maxIdRegistrado; i++) {
+            if (socketsTCP[i] != null && simulacionIniciada[i]) {
+                suma += latencias[i];
+                contados++;
+            }
+        }
+
+        return (contados > 0) ? suma / contados : 0.0f;
     }
+
+    public java.util.Map<String, Float> getLatenciaMediaPorIP() {
+        java.util.Map<String, float[]> acumulados = new java.util.LinkedHashMap<>();
+
+        for (int i = 0; i <= maxIdRegistrado; i++) {
+            Socket socket = socketsTCP[i];
+
+            if (socket != null && simulacionIniciada[i]
+                    && socket.getInetAddress() != null) {
+
+                String ip = socket.getInetAddress().getHostAddress();
+
+                float[] datos = acumulados.computeIfAbsent(ip, k -> new float[2]);
+
+                datos[0] += latencias[i];
+                datos[1]++;
+            }
+        }
+
+        java.util.Map<String, Float> resultado = new java.util.LinkedHashMap<>();
+
+        for (java.util.Map.Entry<String, float[]> entry : acumulados.entrySet()) {
+            float[] datos = entry.getValue();
+            resultado.put(entry.getKey(), datos[0] / datos[1]);
+        }
+
+        return resultado;
+    }
+
 
     public InputStream getStreamEntrada(int id) throws IOException {
         return socketsTCP[id].getInputStream();
@@ -269,5 +310,17 @@ public class SesionesCliente {
             return null;
         }
         return socketsTCP[id];
+    }
+
+    public synchronized ArrayList<String> getConnectedIPs() {
+        LinkedHashSet<String> ips = new LinkedHashSet<>();
+
+        for (Socket socket : socketsTCP) {
+            if (socket != null && socket.getInetAddress() != null) {
+                ips.add(socket.getInetAddress().getHostAddress());
+            }
+        }
+
+        return new ArrayList<>(ips);
     }
 }

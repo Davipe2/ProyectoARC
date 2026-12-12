@@ -301,7 +301,7 @@ public class Servidor {
                                             + ": " + lat.latencia);
 
                                 sesiones.setLatencia(lat.id_origen, lat.latencia);
-                                if (lat.finSimulacion) sesiones.setFinSimulacion(lat.id_origen, true);
+                                if (lat.finSimulacion) sesiones.setSimulacionIniciada(lat.id_origen, false);
                             }
 
                             case CIERRE_SESION -> {
@@ -382,43 +382,7 @@ public class Servidor {
     }
 
     public float getLatenciaMedia() {
-        float[] lats = sesiones.getLatencias();
-        Socket[] sockets = sesiones.getSocketsTCP();
-        int maxId = sesiones.getMaxIdRegistrado();
-
-        if (maxId < 0) {
-            return 0.0f;
-        }
-
-        float suma = 0.0f;
-        int contados = 0;
-        for (int i = 0; i <= maxId; i++) {
-            if (sockets[i] != null && !sesiones.getFinSimulacion(i)) {
-                suma += lats[i];
-                contados++;
-            }
-        }
-        return (contados > 0) ? (suma / contados) : 0.0f;
-    }
-    
-    public float getLatenciaMediaGrupo(int grupo) {
-        int tamGrupo = sesiones.getTamGrupo(grupo);
-        if (tamGrupo == 0) {
-            return 0.0f;
-        }
-
-        float[] lats = sesiones.getLatencias();
-        Socket[] sockets = sesiones.getSocketsTCP();
-        int inicio = grupo * tam_max_grupo;
-        int fin = Math.min(inicio + tam_max_grupo, lats.length);
-
-        float suma = 0.0f;
-        for (int i = inicio; i < fin; i++) {
-            if (sockets[i] != null) {
-                suma += lats[i];
-            }
-        }
-        return suma / tamGrupo;
+        return sesiones.getLatenciaMedia();
     }
 
     public int getCantidadClientes() {
@@ -466,13 +430,14 @@ public class Servidor {
         int enviados = 0;
 
         for (int i = firstId; i <= limiteSuperior; i++) {
-            if (sockets[i] != null && !sesiones.getFinSimulacion(i)) {
+            if (sockets[i] != null && !sesiones.getSimulacionIniciada(i)) {
                 try {
                     sesiones.enviarPaqueteTCP(
                         i,
                         new PaqueteInicioSimulacion(sesiones.getTamGrupo(sesiones.getGrupo(i))),
                         bufferLocal
                     );
+                    sesiones.setSimulacionIniciada(i, true);
                     enviados++;
                 } catch (IOException e) {
                     System.err.println("Error al enviar inicio de simulacion al cliente " + i + ": " + e.getMessage());
@@ -530,10 +495,18 @@ public class Servidor {
         int total = 0;
 
         for (int id = 0; id <= limiteSuperior; id++) {
-            if (sockets[id] != null && !sesiones.getFinSimulacion(id)) {
+            if (sockets[id] != null && sesiones.getSimulacionIniciada(id)) {
                 total++;
             }
         }
         return total;
+    }
+
+    public ArrayList<String> getConnectedIPs() {
+        return sesiones.getConnectedIPs();
+    }
+
+    public java.util.Map<String, Float> getLatenciaMediaPorIP() {
+        return sesiones.getLatenciaMediaPorIP();
     }
 }

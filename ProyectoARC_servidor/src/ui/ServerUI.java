@@ -29,9 +29,10 @@ public class ServerUI extends JFrame {
         SIDE3
     }
     public enum ModuleType {
+        SERVER_INFO,
         EVENT_STREAM,
         LATENCY_GRAPH,
-        SERVER_INFO,
+        LATENCY_GRAPH_IP,
         GROUP_GRID,
         VIEW_LINE,
         VIEW_POLAR,
@@ -90,6 +91,7 @@ public class ServerUI extends JFrame {
         sampleTimer = new Timer(SAMPLE_INTERVAL_MS, e -> {
             for (SlotType slot : SlotType.values()) {
                 configureActiveView(slot, LatencyGraphPanel.class, LatencyGraphPanel::recordSample);
+                configureActiveView(slot, LatencyGraphIp.class, LatencyGraphIp::recordSample);
             }
         });
         sampleTimer.setInitialDelay(SAMPLE_INTERVAL_MS);
@@ -251,6 +253,7 @@ public class ServerUI extends JFrame {
         return switch (module) {
             case EVENT_STREAM -> new EventPanel();
             case LATENCY_GRAPH -> new LatencyGraphPanel(server, SAMPLE_INTERVAL_MS, SAMPLE_AMOUNT);
+            case LATENCY_GRAPH_IP -> new LatencyGraphIp(server, SAMPLE_INTERVAL_MS, SAMPLE_AMOUNT);
             case SERVER_INFO -> new ServerInfoPanel(server);
             case GROUP_GRID -> new GroupGridPanel(server);
             case VIEW_LINE -> new ViewLinePanel(server);
@@ -487,7 +490,7 @@ public class ServerUI extends JFrame {
                     if (targetIP != null &&
                             !socket.getInetAddress().getHostAddress().equalsIgnoreCase(targetIP)) continue;
 
-                    if (endedSim && !sesiones.getFinSimulacion(id)) {
+                    if (endedSim && sesiones.getSimulacionIniciada(id)) {
                         filtrados++;
                         continue;
                     }

@@ -7,7 +7,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
-import java.util.Random;
 
 // Imports para TCP
 import java.net.Socket;
@@ -31,6 +30,7 @@ public class Cliente implements Runnable {
     private final ReentrantLock lockTCP = new ReentrantLock();
     private final ReentrantLock lockUDP = new ReentrantLock();
     private InetAddress direccionServidor;
+    private String ip_loopback;
     
     private final boolean randomCoords = false;
     private final boolean continousCoords = true;
@@ -59,12 +59,13 @@ public class Cliente implements Runnable {
     private final ByteBuffer bufferTCPEntrada = ByteBuffer.wrap(arrayTCPEntrada);
     private final ByteBuffer bufferTCPSalida = ByteBuffer.allocate(1024);
 
-    public Cliente (String ip_servidor) {
+    public Cliente (String ip_servidor, String ip_loopback) {
         this.puertoTCP_servidor = 5000;
         this.ip_servidor = ip_servidor;
         activo = true;
         respuestas = 0;
         coords = generateRandomCoords();
+        this.ip_loopback = ip_loopback;
     }
 
     @Override
@@ -115,6 +116,8 @@ public class Cliente implements Runnable {
             this.puertoUDP_local = this.socketUDP.getLocalPort();
 
             this.socket = new Socket();
+            if(this.ip_loopback != "")
+                socket.bind(new InetSocketAddress(this.ip_loopback, 0));
             this.socket.connect(new InetSocketAddress(this.direccionServidor, this.puertoTCP_servidor), 5000);
             this.socket.setTcpNoDelay(true);
 

@@ -34,25 +34,32 @@ public class ServerInfoPanel extends ModulePanel {
 
         Graphics2D g2 = (Graphics2D) g.create();
         try {
-            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
+                    RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g2.setFont(Palette.FONT_BODY);
+
             FontMetrics fm = g2.getFontMetrics();
             int lineH = fm.getHeight() + 4;
 
             int clientes = (server != null) ? server.getCantidadClientes() : 0;
             int maxGrupo = (server != null) ? server.getTamMaxGrupo() : 0;
-            List<Integer> grupos = (server != null) ? server.getOcupacion() : Collections.emptyList();
-            int iniciadas = (server != null) ? server.totalSimulacionesIniciadas() : 0;
+            List<Integer> grupos = (server != null)
+                    ? server.getOcupacion() : Collections.emptyList();
+            int iniciadas = (server != null)
+                    ? server.totalSimulacionesIniciadas() : 0;
 
-            int maxSlots = grupos.size() * maxGrupo;
-            int libres = Math.max(0, maxSlots - clientes);
-            int pctSim = (clientes > 0) ? Math.round((iniciadas * 100.0f) / clientes) : 0;
+            List<String> ips = (server != null)
+                    ? server.getConnectedIPs() : Collections.emptyList();
+
+            int pctSim = (clientes > 0)
+                    ? Math.round((iniciadas * 100.0f) / clientes) : 0;
 
             int x = content.x;
             int y = content.y + fm.getAscent();
             int maxY = content.y + content.height;
 
             g2.setColor(Palette.PRIMARY_COLOR);
+
             if (y <= maxY) {
                 g2.drawString(String.format("CLIENTS : %d", clientes), x, y);
                 y += lineH;
@@ -63,13 +70,34 @@ public class ServerInfoPanel extends ModulePanel {
             }
             if (y <= maxY) {
                 g2.drawString(String.format("GROUPS  : %d", grupos.size()), x, y);
-                y += lineH + 4;
+                y += lineH;
             }
-
             if (y <= maxY) {
                 g2.drawString(String.format("SIM RUN : %d/%d (%d%%)", iniciadas, clientes, pctSim), x, y);
                 y += lineH;
             }
+
+            // Apartado de IPs conectadas
+            y += lineH / 2;
+
+            if (y <= maxY) {
+                g2.drawString("CONNECTED IPS :", x, y);
+                y += lineH;
+            }
+
+            for (String ip : ips) {
+                if (y > maxY) {
+                    break;
+                }
+
+                g2.drawString("> " + ip, x, y);
+                y += lineH;
+            }
+
+            if (ips.isEmpty() && y <= maxY) {
+                g2.drawString("> NONE", x, y);
+            }
+
         } finally {
             g2.dispose();
         }
