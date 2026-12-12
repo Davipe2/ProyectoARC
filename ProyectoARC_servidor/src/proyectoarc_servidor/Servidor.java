@@ -211,7 +211,7 @@ public class Servidor {
             }
         }
     }
-    
+
 public void bucleEscuchaTCP() {
     while (activo) {
         try {
@@ -441,5 +441,38 @@ public void bucleEscuchaTCP() {
             }
         }
         return enviados;
+    }
+
+    public synchronized void cerrarServidor() {
+        if (!activo) return;
+
+        activo = false;
+
+        // Cerrar el socket TCP de escucha para desbloquear accept()
+        try {
+            if (serverSocket != null && !serverSocket.isClosed()) {
+                serverSocket.close();
+            }
+        } catch (IOException e) {
+            System.err.println("Error cerrando socket TCP: " + e.getMessage());
+        }
+
+        // Desconectar todos los clientes registrados
+        int maxId = sesiones.getMaxIdRegistrado();
+
+        for (int id = 0; id <= maxId; id++) {
+            Socket socket = sesiones.getSocketTCP(id);
+
+            if (socket != null && !socket.isClosed()) {
+                desconectarCliente(id);
+            }
+        }
+
+        // Cerrar socket UDP
+        if (socketUDP != null && !socketUDP.isClosed()) {
+            socketUDP.close();
+        }
+
+        EventHandler.append("[SERVER] Server shutdown completed");
     }
 }

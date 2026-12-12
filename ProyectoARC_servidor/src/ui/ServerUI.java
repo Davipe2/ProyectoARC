@@ -7,15 +7,15 @@ import proyectoarc_servidor.EventHandler;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
-import javax.swing.Timer;
-import javax.swing.text.html.HTML.Tag;
 import javax.swing.Timer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class ServerUI extends JFrame {
@@ -62,7 +62,7 @@ public class ServerUI extends JFrame {
     private String commandDraft = "";
     public ServerUI(Servidor server) {
         this.server = server;
-        super("CRT TELEMETRY // SERVER CONTROL");
+        super("SERVER CONTROL");
         setUndecorated(true);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1280, 800);
@@ -168,8 +168,8 @@ public class ServerUI extends JFrame {
                 } else if (code == java.awt.event.KeyEvent.VK_ENTER) {
                     String raw = commandField.getText();
                     String command = raw.length() >= CMD_PREFIX.length()
-                            ? raw.substring(CMD_PREFIX.length()).trim().toLowerCase()
-                            : "";
+                        ? raw.substring(CMD_PREFIX.length()).trim()
+                        : "";
                     if (!command.isEmpty()) {
                         if (commandHistory.isEmpty() || !commandHistory.get(commandHistory.size() - 1).equals(command)) {
                             commandHistory.add(command);
@@ -215,7 +215,6 @@ public class ServerUI extends JFrame {
         return slotFor(slot).getView();
     }
 
-    // Ni idea lo q hace
     public <T extends ModulePanel> void configureActiveView(SlotType slot, Class<T> type, Consumer<T> configurator) {
         ModulePanel current = getSlotView(slot);
         if (type.isInstance(current)) {
@@ -300,26 +299,29 @@ public class ServerUI extends JFrame {
     private void processedCommand(String command) {
         ArrayList<String> args = new ArrayList<>();
 
-        for(String arg : command.split(" "))
-            args.add(arg);
+        args.addAll(List.of(command.trim().split("\\s+")));
 
         switch (args.get(0)) {
-            case "show":
-                if (args.size() < 3) {
+            case "show": {
+                if (args.size() != 3) {
                     EventHandler.append("[CMD][ERR] Usage: show <module> <slot>");
                     break;
                 }
+
                 String moduleName = args.get(1).toUpperCase().replace('.', '_');
                 String slotName = args.get(2).toUpperCase();
+
                 try {
-                    SlotType slotType = SlotType.valueOf(slotName);
-                    ModulePanel newModule = moduleFor(ModuleType.valueOf(moduleName));
-                    setSlotView(slotType, newModule);
+                    SlotType slot = SlotType.valueOf(slotName);
+                    ModuleType module = ModuleType.valueOf(moduleName);
+
+                    setSlotView(slot, moduleFor(module));
+                    EventHandler.append("[CMD] Displaying " + moduleName + " in " + slotName);
                 } catch (IllegalArgumentException e) {
-                    EventHandler.append("[CMD][ERR] Invalid slot name: " + slotName);
+                    EventHandler.append("[CMD][ERR] Invalid module or slot: " + moduleName + ", " + slotName);
                 }
-                EventHandler.append("[CMD] Shown module in slot: " + slotName + " -> " + moduleName);
                 break;
+            }
             case "swap":
                 if (args.size() < 3) {
                     EventHandler.append("[CMD][ERR] Usage: swap <slot> <slot>");
@@ -359,117 +361,121 @@ public class ServerUI extends JFrame {
                     EventHandler.append("[CMD][ERR] Invalid slots names: " + sourceSlotName + ", " + targetSlotName);
                 }
                 break;
-            case "help":
-                String modulesString = "";
-                String slotsString = "";
-                EventHandler.append("[CMD] Available commands:");
-                EventHandler.append("[CMD] show <module> <slot> - Show a module in a slot");
-                EventHandler.append("[CMD] swap <slot> <slot> - Swap two slots");
-                EventHandler.append("[CMD] copy <slot> <slot> - Copy a module from one slot to another");
-                EventHandler.append("[CMD] help - Show this help message");
-                EventHandler.append("[CMD] clear - Clear the event log");
-                EventHandler.append("[CMD] filter <event> <on/off> - Filter events by type");
-                EventHandler.append("[CMD] exit - Exit the application");
-                EventHandler.append("[CMD] Available slots:");
-                for (SlotType slot : SlotType.values()) {
-                    slotsString += slot.name() + " ";
-                }
-                EventHandler.append("[CMD]   " + slotsString.trim());
-                EventHandler.append("[CMD] Available modules:");
-                for (ModuleType module : ModuleType.values()) {
-                    modulesString += module.name() + " ";
-                }
-                EventHandler.append("[CMD]   " + modulesString.trim());
-                break;
-            case "filter":
-                if (args.size() < 3) {
+            case "filter": {
+                if (args.size() != 3) {
                     EventHandler.append("[CMD][ERR] Usage: filter <event> <on/off>");
                     break;
                 }
+
+                String event = args.get(1).toUpperCase().replace('.', '_');
+                String state = args.get(2).toLowerCase();
+
+                if (!state.equals("on") && !state.equals("off")) {
+                    EventHandler.append("[CMD][ERR] State must be ON or OFF");
+                    break;
+                }
+
                 try {
-                if (args.get(2).equalsIgnoreCase("off")) {
-                    EventHandler.disable(args.get(1).toUpperCase().replace('.', '_'));
-                } else {
-                    EventHandler.enable(args.get(1).toUpperCase().replace('.', '_'));
-                } 
+                    if (state.equals("on")) EventHandler.enable(event);
+                    else EventHandler.disable(event);
+
+                    EventHandler.append("[CMD] Filter " + event + " -> " + state.toUpperCase());
                 } catch (Exception e) {
-                    EventHandler.append("[CMD][ERR] No filter recognized");
+                    EventHandler.append("[CMD][ERR] Unknown event filter: " + event);
                 }
                 break;
+            }
             case "kick": {
-                if (args.size() < 2 || args.size() > 4) {
-                    EventHandler.append("[CMD][ERR] Usage: kick <clientId> | kick <first_client> <last_client> [--ended-sim]");
-                    break;
-                }
+                boolean endedSim = args.contains("--ended-sim") || args.contains("-e");
+                List<String> posArgs = new ArrayList<>();
 
-                boolean endedSimulation = false;
-                java.util.List<String> posArgs = new java.util.ArrayList<>(args.size());
                 for (int i = 1; i < args.size(); i++) {
-                    String token = args.get(i);
-                    if ("--ended-sim".equalsIgnoreCase(token) || "-e".equalsIgnoreCase(token)) {
-                        endedSimulation = true;
-                    } else {
-                        posArgs.add(token);
-                    }
+                    String arg = args.get(i);
+                    if (!arg.equals("--ended-sim") && !arg.equals("-e")) posArgs.add(arg);
                 }
 
-                if (posArgs.size() < 1 || posArgs.size() > 2) {
-                    EventHandler.append("[CMD][ERR] Usage: kick <clientId> | kick <first_client> <last_client> [--ended-sim]");
-                    break;
-                }
-
-                int firstId;
-                int lastId;
-                try {
-                    firstId = Integer.parseInt(posArgs.get(0));
-                    lastId = (posArgs.size() == 2) ? Integer.parseInt(posArgs.get(1)) : firstId;
-                } catch (NumberFormatException e) {
-                    EventHandler.append("[CMD][ERR] Invalid client ID range: " + String.join(" ", posArgs));
-                    break;
-                }
-
-                if (firstId < 0 || lastId < 0 || firstId > lastId) {
-                    EventHandler.append("[CMD][ERR] Invalid client ID range: [" + firstId + ".." + lastId + "]");
+                if (posArgs.size() > 2) {
+                    EventHandler.append("[CMD][ERR] Usage: kick [clientId [lastId] | IP] [--ended-sim]");
                     break;
                 }
 
                 SesionesCliente sesiones = server.getSesiones();
+                int capacidad = sesiones.getCapacidadActual();
+
+                Integer firstId = null, lastId = null;
+                String targetIP = null;
+
+                if (posArgs.size() == 1) {
+                    String arg = posArgs.get(0);
+
+                    if (arg.contains(".") || arg.contains(":")) {
+                        targetIP = arg;
+                    } else {
+                        try {
+                            firstId = lastId = Integer.parseInt(arg);
+                        } catch (NumberFormatException e) {
+                            EventHandler.append("[CMD][ERR] Invalid client ID or IP: " + arg);
+                            break;
+                        }
+                    }
+                } else if (posArgs.size() == 2) {
+                    try {
+                        firstId = Integer.parseInt(posArgs.get(0));
+                        lastId = Integer.parseInt(posArgs.get(1));
+                    } catch (NumberFormatException e) {
+                        EventHandler.append("[CMD][ERR] Invalid client ID range");
+                        break;
+                    }
+                }
+
+                if (firstId != null && (firstId < 0 || lastId < firstId || lastId >= capacidad)) {
+                    EventHandler.append("[CMD][ERR] Invalid client ID range: [" + firstId + ".." + lastId + "]");
+                    break;
+                }
+
                 int desconectados = 0;
-                int filtradosPorFin = 0;
+                int filtrados = 0;
                 java.util.Set<Integer> gruposAfectados = new java.util.LinkedHashSet<>();
 
-                for (int id = firstId; id <= lastId; id++) {
-                    if (sesiones.getSocketTCP(id) != null) {
-                        if (endedSimulation && !sesiones.getFinSimulacion(id)) {
-                            filtradosPorFin++;
-                            continue;
-                        }
-                        gruposAfectados.add(sesiones.getGrupo(id));
-                        server.desconectarCliente(id);
-                        desconectados++;
+                int inicio = firstId == null ? 0 : firstId;
+                int fin = lastId == null ? capacidad - 1 : lastId;
+
+                for (int id = inicio; id <= fin; id++) {
+                    java.net.Socket socket = sesiones.getSocketTCP(id);
+
+                    if (socket == null || socket.isClosed()) continue;
+
+                    if (targetIP != null &&
+                            !socket.getInetAddress().getHostAddress().equalsIgnoreCase(targetIP)) continue;
+
+                    if (endedSim && !sesiones.getFinSimulacion(id)) {
+                        filtrados++;
+                        continue;
                     }
+
+                    gruposAfectados.add(sesiones.getGrupo(id));
+                    server.desconectarCliente(id);
+                    desconectados++;
                 }
 
-                for (int grupo : gruposAfectados) {
+                for (int grupo : gruposAfectados)
                     server.notificarActualizacionTamGrupo(grupo);
-                }
 
                 if (desconectados == 0) {
-                    if (firstId == lastId) {
-                        String reason = (endedSimulation && filtradosPorFin > 0) ? " (simulation not ended)" : "";
-                        EventHandler.append("[CMD][ERR] Client ID not eligible for kick: " + firstId + reason);
-                    } else {
-                        String reason = (endedSimulation && filtradosPorFin > 0)
-                                ? " (none with ended simulation; skipped " + filtradosPorFin + ")"
-                                : "";
-                        EventHandler.append("[CMD][ERR] No active clients in range [" + firstId + ".." + lastId + "]" + reason);
-                    }
-                } else if (firstId == lastId) {
-                    EventHandler.append("[CMD] Kicked client ID: " + firstId);
+                    EventHandler.append("[CMD][ERR] No eligible clients found"
+                            + (targetIP != null ? " for IP " + targetIP : "")
+                            + (endedSim ? " [ENDED-SIM]" : ""));
                 } else {
-                    String skippedInfo = (endedSimulation && filtradosPorFin > 0) ? " (skipped " + filtradosPorFin + " running)" : "";
-                    EventHandler.append("[CMD] Kicked " + desconectados + " client(s) in range [" + firstId + ".." + lastId + "]" + skippedInfo);
+                    String target = targetIP != null ? "IP " + targetIP
+                            : firstId == null ? "ALL"
+                            : firstId.equals(lastId) ? "ID " + firstId
+                            : "RANGE " + firstId + "-" + lastId;
+
+                    EventHandler.append("[CMD] Kicked " + desconectados + " client(s) [" + target + "]"
+                            + (endedSim ? " [ENDED-SIM]" : "")
+                            + (filtrados > 0 ? " | Skipped: " + filtrados : ""));
                 }
+
                 break;
             }
             case "fragment": {
@@ -591,10 +597,69 @@ public class ServerUI extends JFrame {
                 }
                 break;
             }
+            case "help": {
+                EventHandler.append("========================================");
+                EventHandler.append("             COMMAND HELP");
+                EventHandler.append("========================================");
+
+                EventHandler.append("[VIEW] DISPLAY CONTROL");
+                EventHandler.append(" show <module> <slot>     Display module in slot");
+                EventHandler.append(" swap <slot> <slot>       Exchange two slots");
+                EventHandler.append(" copy <slot> <slot>       Clone module state");
+
+                EventHandler.append("----------------------------------------");
+                EventHandler.append("[EVENT] EVENT CONTROL");
+                EventHandler.append(" filter <event> <on/off>  Enable/disable event filter");
+                EventHandler.append(" clear                    Clear event stream");
+
+                EventHandler.append("----------------------------------------");
+                EventHandler.append("[CLIENT] SESSION CONTROL");
+                EventHandler.append(" kick                     Disconnect all clients");
+                EventHandler.append(" kick <id>                Disconnect client");
+                EventHandler.append(" kick <first> <last>      Disconnect client range");
+                EventHandler.append(" kick <ip>                Disconnect clients by IP");
+                EventHandler.append(" kick --ended-sim         Disconnect completed simulations");
+                EventHandler.append(" kick <target> --ended-sim Apply completion filter");
+                EventHandler.append(" start                    Start all waiting clients");
+                EventHandler.append(" start <id>               Start client simulation");
+                EventHandler.append(" start <first> <last>     Start client range");
+                EventHandler.append(" fragment <percentage>    Randomly disconnect clients");
+
+                EventHandler.append("----------------------------------------");
+                EventHandler.append("[SYSTEM] SYSTEM CONTROL");
+                EventHandler.append(" help                     Display this reference");
+                EventHandler.append(" exit                     Shutdown application");
+
+                EventHandler.append("----------------------------------------");
+
+                EventHandler.append("[SLOTS]");
+                EventHandler.append(" " + Arrays.stream(SlotType.values())
+                        .map(Enum::name)
+                        .collect(Collectors.joining("  |  ")));
+
+                EventHandler.append("[MODULES]");
+                EventHandler.append(" " + Arrays.stream(ModuleType.values())
+                        .map(Enum::name)
+                        .collect(Collectors.joining("  |  ")));
+
+                EventHandler.append("----------------------------------------");
+                EventHandler.append("[FILTERS] AVAILABLE EVENT FILTERS");
+
+                String filtros = Arrays.stream(EventHandler.Tag.values())
+                        .map(tag -> tag.name().replace('_', '.'))
+                        .collect(Collectors.joining("  |  "));
+
+                EventHandler.append(" " + filtros);
+                break;
+            }
             case "clear":
                 EventHandler.clear();
                 break;
             case "exit":
+                refreshTimer.stop();
+                sampleTimer.stop();
+                // Aquí detener servidor y cerrar sesiones.
+                dispose();
                 System.exit(0);
                 break;
             default:
