@@ -488,4 +488,22 @@ public void bucleEscuchaTCP() {
 
         EventHandler.append("[SERVER] Server shutdown completed");
     }
+
+    public int totalSimulacionesIniciadas() {
+        int maxId = sesiones.getMaxIdRegistrado();
+        if (maxId < 0) {
+            return 0;
+        }
+
+        Socket[] sockets = sesiones.getSocketsTCP();
+        int limiteSuperior = Math.min(maxId, sockets.length - 1);
+        int total = 0;
+
+        for (int id = 0; id <= limiteSuperior; id++) {
+            if (sockets[id] != null && !sesiones.getFinSimulacion(id)) {
+                total++;
+            }
+        }
+        return total;
+    }
 }

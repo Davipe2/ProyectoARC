@@ -597,10 +597,11 @@ public class ServerUI extends JFrame {
 
                 if (args.size() == 1) {
                     int enviados = server.iniciarSimulacion();
+                    int totalIniciados = server.totalSimulacionesIniciadas();
                     if (enviados <= 0) {
-                        EventHandler.append("[CMD][ERR] No waiting clients available to start simulation");
+                        EventHandler.append("[CMD][ERR] No waiting clients available to start simulation (total started: " + totalIniciados + ")");
                     } else {
-                        EventHandler.append("[CMD] Simulation started for " + enviados + " waiting client(s) [ALL]");
+                        EventHandler.append("[CMD] Simulation started for " + enviados + " waiting client(s) [ALL] (total started: " + totalIniciados + ")");
                     }
                     break;
                 }
@@ -621,16 +622,17 @@ public class ServerUI extends JFrame {
                 }
 
                 int enviados = server.iniciarSimulacion(firstId, lastId);
+                int totalIniciados = server.totalSimulacionesIniciadas();
                 if (enviados <= 0) {
                     if (firstId == lastId) {
-                        EventHandler.append("[CMD][ERR] Client ID not eligible to start simulation: " + firstId);
+                        EventHandler.append("[CMD][ERR] Client ID not eligible to start simulation: " + firstId + " (total started: " + totalIniciados + ")");
                     } else {
-                        EventHandler.append("[CMD][ERR] No eligible waiting clients in range [" + firstId + ".." + lastId + "]");
+                        EventHandler.append("[CMD][ERR] No eligible waiting clients in range [" + firstId + ".." + lastId + "] (total started: " + totalIniciados + ")");
                     }
                 } else if (firstId == lastId) {
-                    EventHandler.append("[CMD] Simulation started for client ID: " + firstId);
+                    EventHandler.append("[CMD] Simulation started for client ID: " + firstId + " (started now: " + enviados + ", total started: " + totalIniciados + ")");
                 } else {
-                    EventHandler.append("[CMD] Simulation started for " + enviados + " client(s) in range [" + firstId + ".." + lastId + "]");
+                    EventHandler.append("[CMD] Simulation started for " + enviados + " client(s) in range [" + firstId + ".." + lastId + "] (total started: " + totalIniciados + ")");
                 }
                 break;
             }
