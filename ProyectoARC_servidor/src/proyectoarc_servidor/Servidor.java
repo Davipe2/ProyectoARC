@@ -62,15 +62,37 @@ public class Servidor {
         try {
             conectarTCP();
 
+            // Hilos UDP: prioridad normal.
             for (int i = 0; i < NUM_HILOS_UDP; i++) {
-            final int idx = i;
-            new Thread(() -> bucleEscuchaUDP(socketsUDP[idx]), "Hilo-UDP-" + idx).start();
-        }
+                final int idx = i;
 
-            Thread hiloRegistros = new Thread(this::bucleEscuchaRegistros, "Hilo-Registros-Servidor");
+                Thread hiloUDP = new Thread(
+                    () -> bucleEscuchaUDP(socketsUDP[idx]),
+                    "Hilo-UDP-" + idx
+                );
+
+                hiloUDP.setPriority(Thread.NORM_PRIORITY);
+                hiloUDP.start();
+            }
+
+            // Registros: prioridad alta.
+            Thread hiloRegistros = new Thread(
+                this::bucleEscuchaRegistros,
+                "Hilo-Registros-Servidor"
+            );
+
+            hiloRegistros.setPriority(Thread.MAX_PRIORITY);
             hiloRegistros.start();
 
-            bucleEscuchaTCP();
+            // TCP: prioridad máxima.
+            Thread hiloTCP = new Thread(
+                this::bucleEscuchaTCP,
+                "Hilo-TCP-Servidor"
+            );
+
+            hiloTCP.setPriority(Thread.NORM_PRIORITY + 1);
+            hiloTCP.start();
+
         } catch (IOException e) {
             if (activo) {
                 System.err.println("Error de red en servidor: " + e.getMessage());

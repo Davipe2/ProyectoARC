@@ -392,6 +392,8 @@ public class ServerUI extends JFrame {
                     EventHandler.append("[CMD] Copied module: " + sourceSlotName + " -> " + targetSlotName);
                 } catch (IllegalArgumentException e) {
                     EventHandler.append("[CMD][ERR] Invalid slots names: " + sourceSlotName + ", " + targetSlotName);
+                    EventHandler.append("Available slots: " +Arrays.stream(SlotType.values()).map(Enum::name)
+                            .collect(Collectors.joining("  |  ")));
                 }
                 break;
             case "filter": {
