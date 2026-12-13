@@ -22,7 +22,7 @@ public class ProyectoARC_servidor {
     public static int solicitarNumeroVecinos(){
         try{
             Scanner scanner = new Scanner(System.in);
-            System.out.print("Ingrese el numero de vecinos por grupo (potencia de 2): ");
+            System.out.print("Ingrese el numero de vecinos por grupo: ");
             int numeroVecinos = scanner.nextInt();
             return numeroVecinos;
         } catch (Exception e) {
