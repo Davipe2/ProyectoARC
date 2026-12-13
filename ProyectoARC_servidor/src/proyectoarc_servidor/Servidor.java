@@ -20,7 +20,7 @@ public class Servidor {
 
     private final int puertoTCP;
     private final int puertoUDP;
-    private static final int NUM_HILOS_UDP = 8; // 4 u 8 segun tus nucleos
+    private static final int NUM_HILOS_UDP = 8;
     private DatagramSocket[] socketsUDP;
 
     private ServerSocket serverSocket;

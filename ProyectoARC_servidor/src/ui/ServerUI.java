@@ -2,18 +2,15 @@ package ui;
 
 import proyectoarc_servidor.Servidor;
 import proyectoarc_servidor.SesionesCliente;
-import ui.ServerUI.SlotType;
 import proyectoarc_servidor.EventHandler;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
-
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import java.util.ArrayList;
 import java.util.Arrays;
