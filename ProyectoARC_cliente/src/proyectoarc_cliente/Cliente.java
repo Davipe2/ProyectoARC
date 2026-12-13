@@ -232,6 +232,11 @@ public class Cliente implements Runnable {
         long inicioIteracion = 0;
         int respuestas = 0;
 
+        //Variables para calcular la latencia media total para la gráfica final
+        double sumaLatenciaMediaTotal = 0.0;
+        int cuentaLatenciaMediaTotal = 0;
+        float latenciaMediaTotal = 0.0f;
+
         try {
             socketUDP.setSoTimeout(500);
 
@@ -298,6 +303,10 @@ public class Cliente implements Runnable {
 
                         enviarPaqueteTCP(new PaqueteLatencia( this.id, transcurrido / 1_000_000.0f, iteraciones == 0));
 
+                        //Calculamos valores para la gráfica final de latencia media total
+                        sumaLatenciaMediaTotal += (transcurrido / 1_000_000.0f);
+                        cuentaLatenciaMediaTotal++;
+                        latenciaMediaTotal = (float) (sumaLatenciaMediaTotal / cuentaLatenciaMediaTotal);
                         if (esTimeout) {
                             System.out.println("Cliente " + id + ": Timeout (5000 ms), avanzando. Quedan: " +
                                 iteraciones + " iteraciones");

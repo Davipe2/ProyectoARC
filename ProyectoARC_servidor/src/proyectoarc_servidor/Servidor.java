@@ -30,6 +30,11 @@ public class Servidor {
     private final byte[] arrayEntradaRegistros = new byte[1024];
     private final ByteBuffer bufferEntradaRegistros = ByteBuffer.wrap(arrayEntradaRegistros);
 
+    //Variables auxiliares para las gráficas de la latencia media total
+    private double sumaLatenciaMediaTotal = 0.0;
+    private int cuentaLatenciaMediaTotal = 0;
+    private double LatenciaMediaTotal = 0.0;
+
     public Servidor(int _v) {
         puertoTCP = 5000;
         puertoUDP = 7001;
@@ -301,6 +306,15 @@ public class Servidor {
                                 sesiones.setLatencia(lat.id_origen, lat.latencia);
                                 if (lat.finSimulacion) {
                                     sesiones.setSimulacionIniciada(lat.id_origen, false);
+                                    
+                                    //Cálculo para la latencia para las gráficas finales de latencia media total
+                                    synchronized (this) {
+                                        sumaLatenciaMediaTotal += lat.latencia;
+                                        cuentaLatenciaMediaTotal++;
+                                        LatenciaMediaTotal = (cuentaLatenciaMediaTotal > 0)
+                                                ? (sumaLatenciaMediaTotal / cuentaLatenciaMediaTotal)
+                                                : 0.0;
+                                    }
                                     notificarSiTodosTerminaron();
                                 }
                             }
@@ -522,7 +536,7 @@ public class Servidor {
                 "Fin simulación. N = %d, v= %d, latencia = %.4f ms",
                 clientes,
                 maxGrupo,
-                latencia
+                LatenciaMediaTotal
         );
 
         List<String> ultimos = EventHandler.read(1);
