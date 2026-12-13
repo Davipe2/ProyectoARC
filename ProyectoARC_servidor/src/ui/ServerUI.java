@@ -518,6 +518,7 @@ public class ServerUI extends JFrame {
 
                     EventHandler.append("Available filters: " + filtros);
                 }
+                break;
             }
             case "kick": {
                 boolean endedSim = args.contains("--ended-sim") || args.contains("-e");

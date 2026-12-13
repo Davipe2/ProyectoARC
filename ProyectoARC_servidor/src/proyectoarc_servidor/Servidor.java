@@ -337,8 +337,11 @@ public class Servidor {
                             }
 
                             case CIERRE_SESION -> {
-                                sesiones.liberar(id);
-                                socket.close();
+                                PaqueteCierreSesion cierre = new PaqueteCierreSesion();
+                                cierre.LeerDe(buf);
+                                if (EventHandler.accepts("TCP_DSC"))
+                                    EventHandler.append("[TCP][DSC] Client " + cierre.id_cierre + ": No iterations left");
+                                sesiones.setSimulacionIniciada(cierre.id_cierre, false);
                                 buf.position(buf.limit());
                             }
 

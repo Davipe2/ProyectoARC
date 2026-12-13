@@ -24,7 +24,8 @@ public class Cliente implements Runnable {
     private int id;
     private int id_grupo = 0;
     private volatile int tam_grupo;
-    private int iteraciones;
+    private volatile int iteraciones;
+    private int iteraciones_ini;
     private float[] coords = new float[2];
     boolean iniciar_al_conectar;
     private final ReentrantLock lockTCP = new ReentrantLock();
@@ -196,6 +197,7 @@ public class Cliente implements Runnable {
                         System.out.println("Simulacion iniciada. Tamanno de grupo confirmado: " + this.tam_grupo);
                         // Aqui se despierta o arranca la rutina de iteraciones UDP
                         iniciarSimulacion = true;
+                        iteraciones = iteraciones_ini;
                     }
 
                     case ACTUALIZACION_TAM_GRUPO -> {
@@ -317,7 +319,10 @@ public class Cliente implements Runnable {
                 // Avisar cuando se han terminado las iteraciones
                 if (iniciarSimulacion && iteraciones == 0 && !avisoFinImpreso) {
                     System.out.println("Cliente " + id + ": Iteraciones terminadas");
+
                     avisoFinImpreso = true;
+                    iniciarSimulacion = false;
+                    enviado = false;
                 }
             }
 
@@ -363,6 +368,7 @@ public class Cliente implements Runnable {
 
     public void setIteraciones(int iteraciones) {
         this.iteraciones = iteraciones;
+        this.iteraciones_ini = iteraciones;
     }
 
     public int getPuertoLocal() {
