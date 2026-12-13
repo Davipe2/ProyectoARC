@@ -11,6 +11,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.List;
 
 public class Servidor {
     private int tam_max_grupo;
@@ -298,7 +299,10 @@ public class Servidor {
                                             + ": " + lat.latencia);
 
                                 sesiones.setLatencia(lat.id_origen, lat.latencia);
-                                if (lat.finSimulacion) sesiones.setSimulacionIniciada(lat.id_origen, false);
+                                if (lat.finSimulacion) {
+                                    sesiones.setSimulacionIniciada(lat.id_origen, false);
+                                    notificarSiTodosTerminaron();
+                                }
                             }
 
                             case CIERRE_SESION -> {
@@ -506,4 +510,26 @@ public class Servidor {
     public java.util.Map<String, Float> getLatenciaMediaPorIP() {
         return sesiones.getLatenciaMediaPorIP();
     }
+
+    private synchronized void notificarSiTodosTerminaron() {
+    if (totalSimulacionesIniciadas() == 0) {
+        int clientes = getCantidadClientes();
+        int maxGrupo = getTamMaxGrupo();
+        float latencia = getLatenciaMedia();
+
+        String mensaje = String.format(
+                java.util.Locale.US,
+                "Fin simulación. N = %d, v= %d, latencia = %.4f ms",
+                clientes,
+                maxGrupo,
+                latencia
+        );
+
+        List<String> ultimos = EventHandler.read(1);
+        if (ultimos.isEmpty() || !ultimos.get(0).equals(mensaje)) {
+            System.out.println(mensaje);
+            EventHandler.append(mensaje);
+        }
+    }
+}
 }
