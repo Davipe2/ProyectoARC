@@ -2,6 +2,7 @@ package ui;
 
 import proyectoarc_servidor.Servidor;
 import proyectoarc_servidor.SesionesCliente;
+import ui.ServerUI.ModuleType;
 import proyectoarc_servidor.EventHandler;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -38,6 +39,64 @@ public class ServerUI extends JFrame {
         VIEW_SPHERE
     }
 
+    public enum ViewType {
+        DEFAULT(
+            ModuleType.VIEW_LINE,
+            ModuleType.EVENT_STREAM,
+            ModuleType.SERVER_INFO,
+            ModuleType.LATENCY_GRAPH,
+            ModuleType.GROUP_GRID
+        ),
+        MULTICLIENT(
+            ModuleType.VIEW_LINE,
+            ModuleType.EVENT_STREAM,
+            ModuleType.SERVER_INFO,
+            ModuleType.LATENCY_GRAPH,
+            ModuleType.LATENCY_GRAPH_IP
+        ),
+        SPATIAL(
+            ModuleType.VIEW_SPHERE,
+            ModuleType.EVENT_STREAM,
+            ModuleType.VIEW_CLUSTER,
+            ModuleType.VIEW_POLAR,
+            ModuleType.VIEW_PLANE
+        ),
+        VISUAL(
+            ModuleType.VIEW_PLANE,
+            ModuleType.VIEW_CLUSTER,
+            ModuleType.VIEW_SPHERE,
+            ModuleType.VIEW_POLAR,
+            ModuleType.VIEW_LINE
+        ),
+        NETWORK(
+            ModuleType.VIEW_CLUSTER,
+            ModuleType.EVENT_STREAM,
+            ModuleType.SERVER_INFO,
+            ModuleType.GROUP_GRID,
+            ModuleType.LATENCY_GRAPH
+        ),
+        ANALYTICS(
+            ModuleType.LATENCY_GRAPH,
+            ModuleType.EVENT_STREAM,
+            ModuleType.LATENCY_GRAPH_IP,
+            ModuleType.SERVER_INFO,
+            ModuleType.GROUP_GRID
+        );
+
+        public final ModuleType main;
+        public final ModuleType bot;
+        public final ModuleType side1;
+        public final ModuleType side2;
+        public final ModuleType side3;
+        ViewType(ModuleType main,ModuleType bot,ModuleType side1,ModuleType side2,ModuleType side3) {
+            this.main = main;
+            this.bot = bot;
+            this.side1 = side1;
+            this.side2 = side2;
+            this.side3 = side3;
+        }
+    }
+
     private Servidor server;
 
     private final Timer refreshTimer;
@@ -55,6 +114,7 @@ public class ServerUI extends JFrame {
     private final Slot side2Slot = new Slot();
     private final Slot side3Slot = new Slot();
     private final JTextField commandField = new JTextField();
+    private ViewType currentView = ViewType.DEFAULT;
 
     private final List<String> commandHistory = new ArrayList<>();
     private int historyIndex = -1;
@@ -72,8 +132,6 @@ public class ServerUI extends JFrame {
         
         configureCommandField();
         initDefaultSlots();
-
-
 
         rootPanel.add(mainSlot);
         rootPanel.add(botSlot);
@@ -209,6 +267,17 @@ public class ServerUI extends JFrame {
         side1Slot.setView(new ServerInfoPanel(server));
         side2Slot.setView(new LatencyGraphPanel(server, SAMPLE_INTERVAL_MS, SAMPLE_AMOUNT));
         side3Slot.setView(new GroupGridPanel(server));
+    }
+
+    private void applyView(ViewType view) {
+
+        setSlotView(SlotType.MAIN, moduleFor(view.main));
+        setSlotView(SlotType.BOT, moduleFor(view.bot));
+        setSlotView(SlotType.SIDE1, moduleFor(view.side1));
+        setSlotView(SlotType.SIDE2, moduleFor(view.side2));
+        setSlotView(SlotType.SIDE3, moduleFor(view.side3));
+
+        currentView = view;
     }
 
     public void setSlotView(SlotType slot, ModulePanel panel) {
@@ -351,6 +420,32 @@ public class ServerUI extends JFrame {
                     appendWrappedList("Available modules:  ", Arrays.stream(ModuleType.values()).map(Enum::name)
                     .toArray(String[]::new),70);
                 }
+                break;
+            }
+            case "view": {
+                if (args.size() != 2) {
+                    EventHandler.append("[CMD][ERR] Usage: view <view>");
+                    break;
+                }
+
+                String viewName = args.get(1).toUpperCase();
+
+                try {
+                    ViewType view = ViewType.valueOf(viewName);
+
+                    applyView(view);
+
+                    EventHandler.append("[CMD] Switched to " + viewName + " view");
+
+                } catch (IllegalArgumentException e) {
+                    EventHandler.append("[CMD][ERR] Invalid view: " + viewName);
+
+                    EventHandler.append("Available views: "
+                        + Arrays.stream(ViewType.values())
+                            .map(Enum::name)
+                            .collect(Collectors.joining("  |  ")));
+                }
+
                 break;
             }
             case "swap":
@@ -645,6 +740,7 @@ public class ServerUI extends JFrame {
 
                 EventHandler.append("[VIEW] DISPLAY CONTROL");
                 EventHandler.append(" show <module> <slot>     Display module in slot");
+                EventHandler.append(" view <view>              Change complete panel layout");
                 EventHandler.append(" swap <slot> <slot>       Exchange two slots");
                 EventHandler.append(" copy <slot> <slot>       Clone module state");
 
@@ -685,6 +781,11 @@ public class ServerUI extends JFrame {
                     .map(Enum::name)
                     .toArray(String[]::new), 70);
 
+                EventHandler.append("[VIEWS]");
+                appendWrappedList(" ", Arrays.stream(ViewType.values())
+                    .map(Enum::name)
+                    .toArray(String[]::new), 70);
+                    
                 EventHandler.append("[FILTERS]");
 
                 String filtros = Arrays.stream(EventHandler.Tag.values())

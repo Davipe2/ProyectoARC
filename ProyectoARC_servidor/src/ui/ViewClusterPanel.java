@@ -1,6 +1,7 @@
 
 package ui;
 
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -10,7 +11,9 @@ import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
-import java.awt.geom.Ellipse2D;
+import java.util.ArrayList;
+import java.util.Comparator;
+
 import java.net.Socket;
 
 import proyectoarc_servidor.Servidor;
@@ -19,7 +22,12 @@ import proyectoarc_servidor.SesionesCliente;
 public class ViewClusterPanel extends ModulePanel {
 
     private static final int MAX_SUPPORTED_GROUPS = 1000;
-    private static final double SPREAD_RATIO = 0.35;
+
+    private static final double GOLDEN_ANGLE = Math.PI * (3.0 - Math.sqrt(5.0));
+
+    private static final float HUB_ALPHA = 0.65f;
+    private static final float LINK_ALPHA = 0.24f;
+    private static final float SECONDARY_LINK_ALPHA = 0.12f;
 
     private final Servidor server;
 
@@ -66,8 +74,8 @@ public class ViewClusterPanel extends ModulePanel {
 
     @Override
     protected ModulePanel copyState() {
-        ViewClusterPanel copy = new ViewClusterPanel(this.server);
-        copy.selectedClientId = this.selectedClientId;
+        ViewClusterPanel copy = new ViewClusterPanel(server);
+        copy.selectedClientId = selectedClientId;
         return copy;
     }
 
@@ -82,13 +90,18 @@ public class ViewClusterPanel extends ModulePanel {
         );
     }
 
-    private int clientGroupIndex(int clientId, int tamMaxGrupo, int groupCount) {
+    private int clientGroupIndex(
+        int clientId,
+        int tamMaxGrupo,
+        int groupCount
+    ) {
         if (clientId < 0 || groupCount <= 0) {
             return -1;
         }
 
-        int g = clientId / Math.max(1, tamMaxGrupo);
-        return (g < groupCount) ? g : -1;
+        int group = clientId / Math.max(1, tamMaxGrupo);
+
+        return (group < groupCount) ? group : -1;
     }
 
     private float clamp01(float value) {
@@ -96,94 +109,87 @@ public class ViewClusterPanel extends ModulePanel {
             return 0.5f;
         }
 
-        if (value < 0.0f) {
-            return 0.0f;
-        }
-
-        if (value > 1.0f) {
-            return 1.0f;
-        }
-
-        return value;
+        return Math.max(0.0f, Math.min(1.0f, value));
     }
 
-    // Pendiente moderada: concentra algo más hacia el centro que lo uniforme.
-    private double slopeShapedOffset(float norm01) {
-        double u = clamp01(norm01) * 2.0 - 1.0;
-        double quadSigned = u * Math.abs(u);
-
-        return 0.58 * u + 0.42 * quadSigned;
-    }
-
-    private ClusterLayout computeLayout(Rectangle area, int groupCount) {
+    /*
+     * Cada grupo ocupa una posición dentro de una distribución
+     * de espiral áurea. Esto evita la apariencia de cuadrícula.
+     */
+    private ClusterLayout computeLayout(
+        Rectangle area,
+        int groupCount
+    ) {
         double aspect = (area.height > 0)
-            ? ((double) area.width / area.height)
+            ? (double) area.width / area.height
             : 1.0;
 
-        int cols = (int) Math.round(
-            Math.sqrt(groupCount * Math.max(0.25, aspect))
-        );
+        double density = Math.sqrt(Math.max(1, groupCount));
 
-        cols = Math.max(1, Math.min(groupCount, cols));
-
-        int rows = Math.max(
-            1,
-            (int) Math.ceil((double) groupCount / cols)
-        );
-
-        double rawCellW = (double) area.width / cols;
-        double rawCellH = (double) area.height / rows;
+        double cellW = area.width / density;
+        double cellH = area.height / density;
 
         double spread = Math.max(
-            1.5,
-            Math.min(rawCellW, rawCellH) * SPREAD_RATIO
+            2.0,
+            Math.min(cellW, cellH) * 0.40
         );
 
         double baseRadius = Math.max(
             1.2,
-            Math.min(3.2, spread * 0.18)
+            Math.min(3.0, spread * 0.14)
         );
 
-        // Margen interior para evitar que los cúmulos extremos
-        // queden pegados a los bordes del panel.
-        double padX = Math.min(
-            area.width * 0.12,
-            spread + baseRadius + 4.0
+        double centerX = area.x + area.width * 0.5;
+        double centerY = area.y + area.height * 0.5;
+
+        double radiusX = Math.max(
+            1.0,
+            area.width * 0.34
         );
 
-        double padY = Math.min(
-            area.height * 0.12,
-            spread + baseRadius + 4.0
+        double radiusY = Math.max(
+            1.0,
+            area.height * 0.34
         );
-
-        double innerX = area.x + padX;
-        double innerY = area.y + padY;
-
-        double innerW = Math.max(1.0, area.width - padX * 2.0);
-        double innerH = Math.max(1.0, area.height - padY * 2.0);
-
-        double cellW = innerW / cols;
-        double cellH = innerH / rows;
 
         return new ClusterLayout(
-            innerX,
-            innerY,
-            cols,
-            cellW,
-            cellH,
+            centerX,
+            centerY,
+            radiusX,
+            radiusY,
             spread,
-            baseRadius
+            baseRadius,
+            groupCount
         );
     }
 
-    private void groupCenter(ClusterLayout layout, int groupIndex, double[] out) {
-        int row = groupIndex / layout.cols;
-        int col = groupIndex % layout.cols;
+    private void groupCenter(
+        ClusterLayout layout,
+        int groupIndex,
+        double[] out
+    ) {
+        if (layout.groupCount <= 1) {
+            out[0] = layout.centerX;
+            out[1] = layout.centerY;
+            return;
+        }
 
-        out[0] = layout.originX + (col + 0.5) * layout.cellW;
-        out[1] = layout.originY + (row + 0.5) * layout.cellH;
+        double t = (groupIndex + 0.5) / layout.groupCount;
+
+        double radius = Math.sqrt(t);
+        double angle = groupIndex * GOLDEN_ANGLE;
+
+        out[0] = layout.centerX
+            + Math.cos(angle) * radius * layout.radiusX;
+
+        out[1] = layout.centerY
+            + Math.sin(angle) * radius * layout.radiusY;
     }
 
+    /*
+     * X determina el ángulo de la órbita.
+     * Y determina la distancia al núcleo.
+     */
     private void clientPoint(
         ClusterLayout layout,
         int groupIndex,
@@ -194,8 +200,14 @@ public class ViewClusterPanel extends ModulePanel {
     ) {
         groupCenter(layout, groupIndex, centerBuf);
 
-        out[0] = centerBuf[0] + slopeShapedOffset(x01) * layout.spread;
-        out[1] = centerBuf[1] + slopeShapedOffset(y01) * layout.spread;
+        double angle = clamp01(x01) * Math.PI * 2.0;
+
+        double radial = 0.18 + clamp01(y01) * 0.82;
+
+        double distance = radial * layout.spread;
+
+        out[0] = centerBuf[0] + Math.cos(angle) * distance;
+        out[1] = centerBuf[1] + Math.sin(angle) * distance;
     }
 
     private int findNearestClientId(int px, int py) {
@@ -228,13 +240,9 @@ public class ViewClusterPanel extends ModulePanel {
             Math.min(xs.length, ys.length)
         ) - 1;
 
-        if (maxId < 0) {
-            return -1;
-        }
-
         int groupCount = resolveGroupCount(sesiones);
 
-        if (groupCount <= 0) {
+        if (maxId < 0 || groupCount <= 0) {
             return -1;
         }
 
@@ -252,29 +260,44 @@ public class ViewClusterPanel extends ModulePanel {
 
         ClusterLayout layout = computeLayout(area, groupCount);
 
-        int bestId = -1;
+        double hitRadius = Math.max(
+            5.0,
+            layout.baseRadius + 2.0
+        );
 
-        double hitRadius = Math.max(4.5, layout.baseRadius + 2.0);
         double bestDistSq = hitRadius * hitRadius;
 
-        double[] centerBuf = new double[2];
-        double[] xy = new double[2];
+        int bestId = -1;
+
+        double[] center = new double[2];
+        double[] point = new double[2];
 
         for (int id = 0; id <= maxId; id++) {
             if (sockets[id] == null) {
                 continue;
             }
 
-            int g = clientGroupIndex(id, tamMaxGrupo, groupCount);
+            int group = clientGroupIndex(
+                id,
+                tamMaxGrupo,
+                groupCount
+            );
 
-            if (g < 0) {
+            if (group < 0) {
                 continue;
             }
 
-            clientPoint(layout, g, xs[id], ys[id], centerBuf, xy);
+            clientPoint(
+                layout,
+                group,
+                clamp01(xs[id]),
+                clamp01(ys[id]),
+                center,
+                point
+            );
 
-            double dx = px - xy[0];
-            double dy = py - xy[1];
+            double dx = px - point[0];
+            double dy = py - point[1];
 
             double distSq = dx * dx + dy * dy;
 
@@ -285,6 +308,70 @@ public class ViewClusterPanel extends ModulePanel {
         }
 
         return bestId;
+    }
+
+    private void drawHub(
+        Graphics2D g2,
+        double x,
+        double y,
+        double radius,
+        int groupIndex,
+        int clientCount
+    ) {
+        Graphics2D hub = (Graphics2D) g2.create();
+
+        try {
+            hub.setComposite(
+                AlphaComposite.getInstance(
+                    AlphaComposite.SRC_OVER,
+                    HUB_ALPHA
+                )
+            );
+
+            hub.setColor(Palette.SECONDARY_COLOR);
+            hub.setStroke(new BasicStroke(0.8f));
+
+            // Núcleo.
+            hub.setColor(Palette.PRIMARY_COLOR);
+
+            hub.fillOval(
+                (int) Math.round(x - radius),
+                (int) Math.round(y - radius),
+                (int) Math.round(radius * 2.0),
+                (int) Math.round(radius * 2.0)
+            );
+
+            // Marcas de referencia.
+            int tick = (int) Math.max(2, radius * 2.5);
+
+            hub.drawLine(
+                (int) x - tick,
+                (int) y,
+                (int) x + tick,
+                (int) y
+            );
+
+            hub.drawLine(
+                (int) x,
+                (int) y - tick,
+                (int) x,
+                (int) y + tick
+            );
+
+            // Etiqueta del grupo solo cuando hay espacio suficiente.
+            if (radius >= 5.0) {
+                hub.setFont(Palette.FONT_BODY);
+
+                hub.drawString(
+                    String.format("G%02d", groupIndex),
+                    (int) (x + radius * 2.5),
+                    (int) (y - radius * 1.5)
+                );
+            }
+
+        } finally {
+            hub.dispose();
+        }
     }
 
     @Override
@@ -350,20 +437,19 @@ public class ViewClusterPanel extends ModulePanel {
                 ) - 1
                 : -1;
 
-            // Eliminar referencias a clientes desconectados.
             if (sockets == null) {
                 hoveredClientId = -1;
                 selectedClientId = -1;
             } else {
-                if (hoveredClientId >= 0
-                    && (hoveredClientId > maxId
-                    || sockets[hoveredClientId] == null)) {
+                if (hoveredClientId > maxId
+                    || (hoveredClientId >= 0
+                    && sockets[hoveredClientId] == null)) {
                     hoveredClientId = -1;
                 }
 
-                if (selectedClientId >= 0
-                    && (selectedClientId > maxId
-                    || sockets[selectedClientId] == null)) {
+                if (selectedClientId > maxId
+                    || (selectedClientId >= 0
+                    && sockets[selectedClientId] == null)) {
                     selectedClientId = -1;
                 }
             }
@@ -372,7 +458,6 @@ public class ViewClusterPanel extends ModulePanel {
 
             int statusY = content.y + content.height - 2;
 
-            // No existe ningún grupo activo.
             if (groupCount <= 0) {
                 hoveredClientId = -1;
                 selectedClientId = -1;
@@ -390,107 +475,214 @@ public class ViewClusterPanel extends ModulePanel {
 
             ClusterLayout layout = computeLayout(area, groupCount);
 
-            double[] centerBuf = new double[2];
-
-            // Marcas centrales de cada grupo.
-            g2.setStroke(new BasicStroke(0.75f));
-            g2.setColor(Palette.SECONDARY_COLOR);
-
-            int markHalf = (layout.spread >= 10.0) ? 2 : 1;
-
-            for (int gIdx = 0; gIdx < groupCount; gIdx++) {
-                groupCenter(layout, gIdx, centerBuf);
-
-                int gx = (int) Math.round(centerBuf[0]);
-                int gy = (int) Math.round(centerBuf[1]);
-
-                g2.drawLine(
-                    gx - markHalf,
-                    gy,
-                    gx + markHalf,
-                    gy
-                );
-
-                g2.drawLine(
-                    gx,
-                    gy - markHalf,
-                    gx,
-                    gy + markHalf
-                );
-            }
+            double[] center = new double[2];
+            double[] point = new double[2];
 
             int activeClients = 0;
 
-            double[] xy = new double[2];
+            /*
+             * Primero dibujamos los núcleos de los grupos.
+             */
+            for (int group = 0; group < groupCount; group++) {
+                groupCenter(layout, group, center);
 
-            Ellipse2D.Double dot = new Ellipse2D.Double();
+                int groupClients = 0;
 
+                int firstId = group * tamMaxGrupo;
+                int lastId = Math.min(
+                    firstId + tamMaxGrupo,
+                    maxId + 1
+                );
+
+                for (int id = firstId; id < lastId; id++) {
+                    if (sockets != null && sockets[id] != null) {
+                        groupClients++;
+                    }
+                }
+
+                drawHub(
+                    g2,
+                    center[0],
+                    center[1],
+                    layout.baseRadius * 1.5,
+                    group,
+                    groupClients
+                );
+            }
+
+            /*
+             * Después dibujamos las conexiones y los nodos.
+             */
             if (sockets != null && xs != null && ys != null && maxId >= 0) {
-                for (int id = 0; id <= maxId; id++) {
-                    if (sockets[id] == null) {
-                        continue;
-                    }
 
-                    int gIdx = clientGroupIndex(
-                        id,
-                        tamMaxGrupo,
-                        groupCount
+                for (int group = 0; group < groupCount; group++) {
+
+                    groupCenter(layout, group, center);
+
+                    int firstId = group * tamMaxGrupo;
+                    int lastId = Math.min(
+                        firstId + tamMaxGrupo,
+                        maxId + 1
                     );
 
-                    if (gIdx < 0) {
-                        continue;
-                    }
+                    ArrayList<ClientNode> nodes = new ArrayList<>();
 
-                    activeClients++;
+                    /*
+                     * Recogemos los clientes activos del grupo.
+                     */
+                    for (int id = firstId; id < lastId; id++) {
+                        if (sockets[id] == null) {
+                            continue;
+                        }
 
-                    float xNorm = clamp01(xs[id]);
-                    float yNorm = clamp01(ys[id]);
+                        float x = clamp01(xs[id]);
+                        float y = clamp01(ys[id]);
 
-                    clientPoint(
-                        layout,
-                        gIdx,
-                        xNorm,
-                        yNorm,
-                        centerBuf,
-                        xy
-                    );
-
-                    boolean focused =
-                        (id == hoveredClientId)
-                        || (id == selectedClientId);
-
-                    double rDot = focused
-                        ? Math.max(2.2, layout.baseRadius * 1.35)
-                        : layout.baseRadius;
-
-                    dot.setFrame(
-                        xy[0] - rDot,
-                        xy[1] - rDot,
-                        rDot * 2.0,
-                        rDot * 2.0
-                    );
-
-                    g2.setColor(
-                        focused
-                            ? Palette.PRIMARY_COLOR
-                            : Palette.SECONDARY_COLOR
-                    );
-
-                    g2.fill(dot);
-
-                    if (rDot >= 1.5 || focused) {
-                        g2.setColor(Palette.PRIMARY_COLOR);
-
-                        g2.setStroke(
-                            new BasicStroke(focused ? 1.4f : 0.8f)
+                        clientPoint(
+                            layout,
+                            group,
+                            x,
+                            y,
+                            center,
+                            point
                         );
 
-                        g2.draw(dot);
+                        double angle = x * Math.PI * 2.0;
+
+                        nodes.add(
+                            new ClientNode(
+                                id,
+                                point[0],
+                                point[1],
+                                angle
+                            )
+                        );
+
+                        activeClients++;
+                    }
+
+                    /*
+                     * Conexiones radiales: cliente -> núcleo.
+                     */
+                    Graphics2D links = (Graphics2D) g2.create();
+
+                    try {
+                        links.setComposite(
+                            AlphaComposite.getInstance(
+                                AlphaComposite.SRC_OVER,
+                                LINK_ALPHA
+                            )
+                        );
+
+                        links.setColor(Palette.SECONDARY_COLOR);
+                        links.setStroke(new BasicStroke(0.7f));
+
+                        for (ClientNode node : nodes) {
+                            links.drawLine(
+                                (int) Math.round(center[0]),
+                                (int) Math.round(center[1]),
+                                (int) Math.round(node.x),
+                                (int) Math.round(node.y)
+                            );
+                        }
+
+                    } finally {
+                        links.dispose();
+                    }
+
+                    /*
+                     * Conexiones secundarias:
+                     * ordenamos los clientes por ángulo y conectamos
+                     * vecinos de la constelación.
+                     */
+                    nodes.sort(
+                        Comparator.comparingDouble(ClientNode::angle)
+                    );
+
+                    Graphics2D secondary = (Graphics2D) g2.create();
+
+                    try {
+                        secondary.setComposite(
+                            AlphaComposite.getInstance(
+                                AlphaComposite.SRC_OVER,
+                                SECONDARY_LINK_ALPHA
+                            )
+                        );
+
+                        secondary.setColor(Palette.PRIMARY_COLOR);
+                        secondary.setStroke(new BasicStroke(0.65f));
+
+                        if (nodes.size() > 2) {
+                            for (int i = 0; i < nodes.size(); i++) {
+                                ClientNode a = nodes.get(i);
+                                ClientNode b = nodes.get(
+                                    (i + 1) % nodes.size()
+                                );
+
+                                secondary.drawLine(
+                                    (int) Math.round(a.x),
+                                    (int) Math.round(a.y),
+                                    (int) Math.round(b.x),
+                                    (int) Math.round(b.y)
+                                );
+                            }
+                        }
+
+                    } finally {
+                        secondary.dispose();
+                    }
+
+                    /*
+                     * Finalmente dibujamos los clientes.
+                     */
+                    for (ClientNode node : nodes) {
+                        int id = node.id;
+
+                        boolean focused =
+                            id == hoveredClientId
+                            || id == selectedClientId;
+
+                        double radius = focused
+                            ? Math.max(2.5, layout.baseRadius * 1.65)
+                            : layout.baseRadius;
+
+                        Graphics2D dot = (Graphics2D) g2.create();
+
+                        try {
+                            dot.setColor(
+                                focused
+                                    ? Palette.PRIMARY_COLOR
+                                    : Palette.SECONDARY_COLOR
+                            );
+
+                            dot.fillOval(
+                                (int) Math.round(node.x - radius),
+                                (int) Math.round(node.y - radius),
+                                (int) Math.round(radius * 2.0),
+                                (int) Math.round(radius * 2.0)
+                            );
+
+                            // Individual client outline
+                            dot.setColor(Palette.PRIMARY_COLOR);
+                            dot.setStroke(new BasicStroke(focused ? 1.3f : 0.8f));
+
+                            dot.drawOval(
+                                (int) Math.round(node.x - radius),
+                                (int) Math.round(node.y - radius),
+                                (int) Math.round(radius * 2.0),
+                                (int) Math.round(radius * 2.0)
+                            );
+
+                        } finally {
+                            dot.dispose();
+                        }
                     }
                 }
             }
 
-            // Información del cliente seleccionado o bajo el cursor.
+            /*
+             * Información del cliente seleccionado o bajo el cursor.
+             */
             int inspectId = -1;
 
             if (sockets != null && xs != null && ys != null && maxId >= 0) {
@@ -511,7 +703,7 @@ public class ViewClusterPanel extends ModulePanel {
             String status;
 
             if (inspectId >= 0) {
-                int gIdx = clientGroupIndex(
+                int group = clientGroupIndex(
                     inspectId,
                     tamMaxGrupo,
                     groupCount
@@ -520,7 +712,7 @@ public class ViewClusterPanel extends ModulePanel {
                 status = String.format(
                     "ID:%03d  G:%02d  X:%.2f Y:%.2f  |  CLI:%d",
                     inspectId,
-                    Math.max(0, gIdx),
+                    Math.max(0, group),
                     clamp01(xs[inspectId]),
                     clamp01(ys[inspectId]),
                     activeClients
@@ -543,13 +735,20 @@ public class ViewClusterPanel extends ModulePanel {
         }
     }
 
+    private record ClientNode(
+        int id,
+        double x,
+        double y,
+        double angle
+    ) {}
+
     private record ClusterLayout(
-        double originX,
-        double originY,
-        int cols,
-        double cellW,
-        double cellH,
+        double centerX,
+        double centerY,
+        double radiusX,
+        double radiusY,
         double spread,
-        double baseRadius
+        double baseRadius,
+        int groupCount
     ) {}
 }
