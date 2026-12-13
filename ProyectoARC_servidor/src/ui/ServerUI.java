@@ -613,21 +613,31 @@ public class ServerUI extends JFrame {
                 break;
             }
             case "fragment": {
-                if (args.size() != 2) {
-                    EventHandler.append("[CMD][ERR] Usage: fragment <percentage>");
+                boolean uniform = args.contains("--uniform");
+                List<String> posArgs = new ArrayList<>();
+
+                for (int i = 1; i < args.size(); i++) {
+                    String arg = args.get(i);
+                    if (!arg.equals("--uniform")) {
+                        posArgs.add(arg);
+                    }
+                }
+
+                if (posArgs.size() != 1) {
+                    EventHandler.append("[CMD][ERR] Usage: fragment <percentage> [--uniform]");
                     break;
                 }
 
                 double porcentaje;
                 try {
-                    porcentaje = Double.parseDouble(args.get(1));
+                    porcentaje = Double.parseDouble(posArgs.get(0));
                 } catch (NumberFormatException e) {
-                    EventHandler.append("[CMD][ERR] Invalid percentage: " + args.get(1));
+                    EventHandler.append("[CMD][ERR] Invalid percentage: " + posArgs.get(0));
                     break;
                 }
 
                 if (!Double.isFinite(porcentaje) || porcentaje < 0.0 || porcentaje > 100.0) {
-                    EventHandler.append("[CMD][ERR] Percentage must be between 0.0 and 100.0: " + args.get(1));
+                    EventHandler.append("[CMD][ERR] Percentage must be between 0.0 and 100.0: " + posArgs.get(0));
                     break;
                 }
 
@@ -638,37 +648,79 @@ public class ServerUI extends JFrame {
 
                 SesionesCliente sesiones = server.getSesiones();
                 int activosTotales = sesiones.getTotalOcupados();
+
                 if (activosTotales == 0) {
-                    EventHandler.append("[CMD][ERR] No active clients to fragment");
+                    EventHandler.append("[CMD][ERR] No active clients to disconnect");
                     break;
                 }
 
-                int objetivo = (int) Math.round((porcentaje / 100.0) * activosTotales);
-                if (porcentaje > 0.0 && objetivo == 0) {
-                    objetivo = 1;
-                }
-                objetivo = Math.min(objetivo, activosTotales);
+                java.util.Map<Integer, java.util.List<Integer>> clientesPorGrupo = new java.util.LinkedHashMap<>();
 
-                java.util.List<Integer> idsActivos = new java.util.ArrayList<>(activosTotales);
                 int limite = sesiones.getCapacidadActual();
+
                 for (int id = 0; id < limite; id++) {
-                    if (sesiones.getSocketTCP(id) != null) {
-                        idsActivos.add(id);
-                    }
+                    java.net.Socket socket = sesiones.getSocketTCP(id);
+
+                    if (socket == null || socket.isClosed()) continue;
+
+                    int grupo = sesiones.getGrupo(id);
+
+                    clientesPorGrupo
+                        .computeIfAbsent(grupo, k -> new java.util.ArrayList<>())
+                        .add(id);
                 }
 
-                java.util.Collections.shuffle(idsActivos, java.util.concurrent.ThreadLocalRandom.current());
+                java.util.List<Integer> seleccionados = new java.util.ArrayList<>();
+
+                if (uniform) {
+                    for (java.util.List<Integer> idsGrupo : clientesPorGrupo.values()) {
+                        int objetivoGrupo = (int) Math.round((porcentaje / 100.0) * idsGrupo.size());
+
+                        if (porcentaje > 0.0 && objetivoGrupo == 0) {
+                            objetivoGrupo = 1;
+                        }
+
+                        objetivoGrupo = Math.min(objetivoGrupo, idsGrupo.size());
+
+                        java.util.Collections.shuffle(
+                            idsGrupo,
+                            java.util.concurrent.ThreadLocalRandom.current()
+                        );
+
+                        seleccionados.addAll(idsGrupo.subList(0, objetivoGrupo));
+                    }
+                } else {
+                    java.util.List<Integer> idsActivos = new java.util.ArrayList<>(activosTotales);
+
+                    for (java.util.List<Integer> idsGrupo : clientesPorGrupo.values()) {
+                        idsActivos.addAll(idsGrupo);
+                    }
+
+                    int objetivo = (int) Math.round((porcentaje / 100.0) * idsActivos.size());
+
+                    if (porcentaje > 0.0 && objetivo == 0) {
+                        objetivo = 1;
+                    }
+
+                    objetivo = Math.min(objetivo, idsActivos.size());
+
+                    java.util.Collections.shuffle(
+                        idsActivos,
+                        java.util.concurrent.ThreadLocalRandom.current()
+                    );
+
+                    seleccionados.addAll(idsActivos.subList(0, objetivo));
+                }
 
                 int desconectados = 0;
                 java.util.Set<Integer> gruposAfectados = new java.util.LinkedHashSet<>();
 
-                for (int i = 0; i < objetivo && i < idsActivos.size(); i++) {
-                    int id = idsActivos.get(i);
-                    if (sesiones.getSocketTCP(id) != null) {
-                        gruposAfectados.add(sesiones.getGrupo(id));
-                        server.desconectarCliente(id);
-                        desconectados++;
-                    }
+                for (int id : seleccionados) {
+                    if (sesiones.getSocketTCP(id) == null) continue;
+
+                    gruposAfectados.add(sesiones.getGrupo(id));
+                    server.desconectarCliente(id);
+                    desconectados++;
                 }
 
                 for (int grupo : gruposAfectados) {
@@ -678,12 +730,14 @@ public class ServerUI extends JFrame {
                 EventHandler.append(
                     String.format(
                         java.util.Locale.ROOT,
-                        "[CMD] Fragmented %.2f%%: disconnected %d/%d client(s)",
+                        "[CMD] Fragmented %.2f%%: disconnected %d/%d client(s)%s",
                         porcentaje,
                         desconectados,
-                        activosTotales
+                        activosTotales,
+                        uniform ? " [UNIFORM]" : ""
                     )
                 );
+
                 break;
             }
             case "start": {
@@ -739,34 +793,35 @@ public class ServerUI extends JFrame {
                 EventHandler.append("========================================");
 
                 EventHandler.append("[VIEW] DISPLAY CONTROL");
-                EventHandler.append(" show <module> <slot>     Display module in slot");
-                EventHandler.append(" view <view>              Change complete panel layout");
-                EventHandler.append(" swap <slot> <slot>       Exchange two slots");
-                EventHandler.append(" copy <slot> <slot>       Clone module state");
+                EventHandler.append(" show <module> <slot>      Display module in slot");
+                EventHandler.append(" view <view>               Change complete panel layout");
+                EventHandler.append(" swap <slot> <slot>        Exchange two slots");
+                EventHandler.append(" copy <slot> <slot>        Clone module state");
 
                 EventHandler.append("----------------------------------------");
                 EventHandler.append("[EVENT] EVENT CONTROL");
-                EventHandler.append(" filter <event> <on/off>  Enable/disable event filter");
-                EventHandler.append(" clear                    Clear event stream");
+                EventHandler.append(" filter <event> <on/off>   Enable/disable event filter");
+                EventHandler.append(" clear                     Clear event stream");
 
                 EventHandler.append("----------------------------------------");
                 EventHandler.append("[CLIENT] SESSION CONTROL");
-                EventHandler.append(" kick                     Disconnect all clients");
-                EventHandler.append(" kick <id>                Disconnect client");
-                EventHandler.append(" kick <first> <last>      Disconnect client range");
-                EventHandler.append(" kick <ip>                Disconnect clients by IP");
-                EventHandler.append(" kick --ended-sim         Disconnect completed simulations");
+                EventHandler.append(" kick                      Disconnect all clients");
+                EventHandler.append(" kick <id>                 Disconnect client");
+                EventHandler.append(" kick <first> <last>       Disconnect client range");
+                EventHandler.append(" kick <ip>                 Disconnect clients by IP");
+                EventHandler.append(" kick --ended-sim          Disconnect completed simulations");
                 EventHandler.append(" kick <target> --ended-sim Apply completion filter");
-                EventHandler.append(" start                    Start all waiting clients");
-                EventHandler.append(" start <id>               Start client simulation");
-                EventHandler.append(" start <first> <last>     Start client range");
-                EventHandler.append(" fragment <percentage>    Randomly disconnect clients");
+                EventHandler.append(" start                     Start all waiting clients");
+                EventHandler.append(" start <id>                Start client simulation");
+                EventHandler.append(" start <first> <last>      Start client range");
+                EventHandler.append(" fragment <perc>           Randomly disconnect clients");
+                EventHandler.append(" fragment <perc> --uniform Randomly disconnect clients uniformly per group");
 
                 EventHandler.append("----------------------------------------");
                 EventHandler.append("[SYSTEM] SYSTEM CONTROL");
-                EventHandler.append(" help                     Display this reference");
-                EventHandler.append(" exit                     Shutdown application");
-                EventHandler.append(" theme <theme>            Change theme");
+                EventHandler.append(" help                      Display this reference");
+                EventHandler.append(" exit                      Shutdown application");
+                EventHandler.append(" theme <theme>             Change theme");
 
                 EventHandler.append("----------------------------------------");
 
