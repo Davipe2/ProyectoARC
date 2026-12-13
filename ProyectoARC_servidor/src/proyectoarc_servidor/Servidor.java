@@ -35,6 +35,12 @@ public class Servidor {
     private int cuentaLatenciaMediaTotal = 0;
     private double LatenciaMediaTotal = 0.0;
 
+    //Variables para las gráficas del thhroughput
+    private long paquetesRecibidosThroughput = 0L;
+    private long tiempoInicioThroughput = 0L;
+    private long tiempoFinThroughput = 0L;
+    private long tiempoSimulacionThroughput = 0L;
+
     public Servidor(int _v) {
         puertoTCP = 5000;
         puertoUDP = 7001;
@@ -118,6 +124,7 @@ public class Servidor {
 
                 switch (tipo) {
                     case ITERACION -> {
+                        registrarPaqueteUDPThroughput();
                         iter.LeerDe(bufferDecodificador);
 
                         int grupo = iter.id_origen / tam_max_grupo;
@@ -138,6 +145,7 @@ public class Servidor {
                         sesiones.setCoords(iter.id_origen, iter.coords[0], iter.coords[1]);
                     }
                     case RESPUESTA_ITERACION -> {
+                        registrarPaqueteUDPThroughput();
                         ack.LeerDe(bufferDecodificador);
                         if (EventHandler.accepts("UDP_ACK")) {
                             EventHandler.append("[UDP][ACK] Sending iteration acknowledgment to client " + ack.id_destino);
@@ -430,6 +438,14 @@ public class Servidor {
     }
 
     public synchronized int iniciarSimulacion(int firstId, int lastId) {
+        //Inicializamos el tiempo de inicio del throughput si aún no se ha hecho
+        synchronized (this) {
+            if (tiempoInicioThroughput == 0L) {
+                paquetesRecibidosThroughput = 0L;
+                tiempoInicioThroughput = System.currentTimeMillis();
+            }
+        }
+
         if (firstId < 0 || lastId < 0 || firstId > lastId) {
             return 0;
         }
@@ -526,24 +542,40 @@ public class Servidor {
     }
 
     private synchronized void notificarSiTodosTerminaron() {
-    if (totalSimulacionesIniciadas() == 0) {
-        int clientes = getCantidadClientes();
-        int maxGrupo = getTamMaxGrupo();
-        float latencia = getLatenciaMedia();
+        if (totalSimulacionesIniciadas() == 0) {
+            int clientes = getCantidadClientes();
+            int maxGrupo = getTamMaxGrupo();
 
-        String mensaje = String.format(
-                java.util.Locale.US,
-                "Fin simulación. N = %d, v= %d, latencia = %.4f ms",
-                clientes,
-                maxGrupo,
-                LatenciaMediaTotal
-        );
+            String mensaje = String.format(
+                    java.util.Locale.US,
+                    "Fin simulación. N = %d, v= %d, latencia = %.4f ms",
+                    clientes,
+                    maxGrupo,
+                    LatenciaMediaTotal
+            );
 
-        List<String> ultimos = EventHandler.read(1);
-        if (ultimos.isEmpty() || !ultimos.get(0).equals(mensaje)) {
-            System.out.println(mensaje);
-            EventHandler.append(mensaje);
+            List<String> ultimos = EventHandler.read(1);
+            if (ultimos.isEmpty() || !ultimos.get(0).equals(mensaje)) {
+                // Calculamos el throughput y mostramos el mensaje
+                tiempoFinThroughput = System.currentTimeMillis();
+                tiempoSimulacionThroughput = Math.max(1L, tiempoFinThroughput - tiempoInicioThroughput);
+                double throughput = paquetesRecibidosThroughput / (tiempoSimulacionThroughput / 1000.0);
+                
+                String mensajeFinal = String.format(
+                    java.util.Locale.US,
+                    "%s, throughput = %.2f paquetes/s",
+                    mensaje,
+                    throughput
+                );
+
+                //System.out.println(mensajeFinal);
+                EventHandler.append(mensajeFinal);
+            }
         }
     }
-}
+
+    private synchronized void registrarPaqueteUDPThroughput() {
+        paquetesRecibidosThroughput++;
+    }
+
 }
