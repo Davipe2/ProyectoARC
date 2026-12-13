@@ -68,6 +68,7 @@ public class Servidor {
         EventHandler.disable("UDP_IT");
         EventHandler.disable("UDP_ACK");
         EventHandler.disable("TCP_LAT");
+        EventHandler.enable("TCP_DSC");
     }
 
     public void run() throws IOException {
@@ -375,6 +376,8 @@ public class Servidor {
             System.err.println("No se pudo enviar cierre al cliente: " + id);
         } finally {
             sesiones.liberar(id);
+            if (EventHandler.accepts("TCP_DSC"))
+                EventHandler.append("[TCP][DSC] Client " + id + ": disconnected");
             try {
                 socket.close();
             } catch (IOException ignored) {}
@@ -587,7 +590,7 @@ public class Servidor {
         throughput_++;
     }
     private synchronized void resetThroughput() {
-        throughput = paquetesRecibidosThroughput;
+        throughput = throughput_;
         throughput_ = 0L;
     }
 
