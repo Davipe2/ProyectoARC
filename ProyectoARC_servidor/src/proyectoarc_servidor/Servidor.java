@@ -577,9 +577,11 @@ public class Servidor {
                 
                 String mensajeFinal = String.format(
                     java.util.Locale.US,
-                    "%s, throughput = %.2f paquetes/s",
+                    "%s, paquetes recibidos = %d, throughput = %.2f paquetes/s",
                     mensaje,
+                    paquetesRecibidosThroughput,
                     throughput
+
                 );
 
                 //System.out.println(mensajeFinal);
