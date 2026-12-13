@@ -12,6 +12,9 @@ import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 public class Servidor {
     private int tam_max_grupo;
@@ -36,6 +39,9 @@ public class Servidor {
     private double LatenciaMediaTotal = 0.0;
 
     //Variables para las gráficas del thhroughput
+    private long throughput = 0;
+    private long throughput_ = 0;
+    private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor();
     private long paquetesRecibidosThroughput = 0L;
     private long tiempoInicioThroughput = 0L;
     private long tiempoFinThroughput = 0L;
@@ -79,6 +85,8 @@ public class Servidor {
                 hiloUDP.setPriority(Thread.NORM_PRIORITY - 3);
                 hiloUDP.start();
             }
+
+            timer.scheduleAtFixedRate(() -> resetThroughput(),1,1,TimeUnit.SECONDS);
 
             Thread hiloRegistros = new Thread(
                 this::bucleEscuchaRegistros,
@@ -576,6 +584,15 @@ public class Servidor {
 
     private synchronized void registrarPaqueteUDPThroughput() {
         paquetesRecibidosThroughput++;
+        throughput_++;
+    }
+    private synchronized void resetThroughput() {
+        throughput = paquetesRecibidosThroughput;
+        throughput_ = 0L;
+    }
+
+    public long getThroughput() {
+        return throughput;
     }
 
 }

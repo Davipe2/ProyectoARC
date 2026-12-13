@@ -54,6 +54,7 @@ public class ServerInfoPanel extends ModulePanel {
             int pctSim = (clientes > 0)
                     ? Math.round((iniciadas * 100.0f) / clientes) : 0;
 
+            long throughput = server.getThroughput();
             int x = content.x;
             int y = content.y + fm.getAscent();
             int maxY = content.y + content.height;
@@ -74,6 +75,11 @@ public class ServerInfoPanel extends ModulePanel {
             }
             if (y <= maxY) {
                 g2.drawString(String.format("SIM RUN : %d/%d (%d%%)", iniciadas, clientes, pctSim), x, y);
+                y += lineH;
+            }
+
+            if (y <= maxY) {
+                g2.drawString(String.format("THRPUT : %d/s", throughput), x, y);
                 y += lineH;
             }
 
