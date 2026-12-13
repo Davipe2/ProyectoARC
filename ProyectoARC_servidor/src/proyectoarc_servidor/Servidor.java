@@ -321,17 +321,17 @@ public class Servidor {
                                             + ": " + lat.latencia);
 
                                 sesiones.setLatencia(lat.id_origen, lat.latencia);
-                                if (lat.finSimulacion) {
-                                    sesiones.setSimulacionIniciada(lat.id_origen, false);
-                                    
-                                    //Cálculo para la latencia para las gráficas finales de latencia media total
-                                    synchronized (this) {
+                                //Cálculo para la latencia para las gráficas finales de latencia media total
+                                synchronized (this) {
                                         sumaLatenciaMediaTotal += lat.latencia;
                                         cuentaLatenciaMediaTotal++;
                                         LatenciaMediaTotal = (cuentaLatenciaMediaTotal > 0)
                                                 ? (sumaLatenciaMediaTotal / cuentaLatenciaMediaTotal)
                                                 : 0.0;
-                                    }
+                                }
+
+                                if (lat.finSimulacion) {
+                                    sesiones.setSimulacionIniciada(lat.id_origen, false);
                                     notificarSiTodosTerminaron();
                                 }
                             }
