@@ -119,6 +119,8 @@ public class Cliente implements Runnable {
 
             this.socketUDP = new DatagramSocket();
             this.puertoUDP_local = this.socketUDP.getLocalPort();
+            this.socketUDP.setReceiveBufferSize(4*1024);
+            this.socketUDP.setSendBufferSize(4*1024);
 
             this.socket = new Socket();
             if(!ip_loopback.isBlank())
@@ -310,8 +312,9 @@ public class Cliente implements Runnable {
                         cuentaLatenciaMediaTotal++;
                         latenciaMediaTotal = (float) (sumaLatenciaMediaTotal / cuentaLatenciaMediaTotal);
                         if (esTimeout) {
+                            /*
                             System.out.println("Cliente " + id + ": Timeout (5000 ms), avanzando. Quedan: " +
-                                iteraciones + " iteraciones");
+                                iteraciones + " iteraciones");*/
                         }
                     }
                 }
