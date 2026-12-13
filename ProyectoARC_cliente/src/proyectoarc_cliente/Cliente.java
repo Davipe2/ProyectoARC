@@ -17,40 +17,44 @@ import java.net.InetSocketAddress;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
-
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.ReentrantLock;
 
 public class Cliente implements Runnable {
     private int id;
-    private int id_grupo;
+    private int id_grupo = 0;
     private volatile int tam_grupo;
     private int iteraciones;
-    private int respuestas;
     private float[] coords = new float[2];
+    boolean iniciar_al_conectar;
     private final ReentrantLock lockTCP = new ReentrantLock();
     private final ReentrantLock lockUDP = new ReentrantLock();
-    private InetAddress direccionServidor;
-    private String ip_loopback;
     
+    // Coordenadas para el calculo de coordenadas
     private final boolean randomCoords = false;
-    private final boolean continousCoords = true;
     private final float coords_step = 0.0025f;
     
+    // Variables de control global
     private volatile boolean activo;
     private volatile boolean iniciarSimulacion;
     
+    // IPs y puertos
+    private InetAddress direccionServidor;
+    private String ip_loopback;
+
     private final int puertoTCP_servidor;
     private final String ip_servidor;
     
     private int puertoUDP_local;
     private int puertoUDP_servidor = 0;
 
+    // Control UDP
     private DatagramSocket socketUDP;
+    private DatagramPacket datagramaSalida;
 
-    //private final byte[] arrayUDPEntrada = new byte[1024];
-    //private final ByteBuffer bufferUDPEntrada = ByteBuffer.wrap(arrayUDPEntrada);
     private final ByteBuffer bufferUDPSalida = ByteBuffer.allocate(1024);
 
+    // Control TCP
     private Socket socket;
     private InputStream streamEntrada;
     private OutputStream streamSalida;
@@ -59,13 +63,13 @@ public class Cliente implements Runnable {
     private final ByteBuffer bufferTCPEntrada = ByteBuffer.wrap(arrayTCPEntrada);
     private final ByteBuffer bufferTCPSalida = ByteBuffer.allocate(1024);
 
-    public Cliente (String ip_servidor, String ip_loopback) {
+    public Cliente (String ip_servidor, String ip_loopback, boolean iniciarSimulacion) {
         this.puertoTCP_servidor = 5000;
         this.ip_servidor = ip_servidor;
         activo = true;
-        respuestas = 0;
-        coords = generateRandomCoords();
+        generateRandomCoords();
         this.ip_loopback = ip_loopback;
+        this.iniciar_al_conectar = iniciarSimulacion;
     }
 
     @Override
@@ -116,7 +120,7 @@ public class Cliente implements Runnable {
             this.puertoUDP_local = this.socketUDP.getLocalPort();
 
             this.socket = new Socket();
-            if(this.ip_loopback != "")
+            if(!ip_loopback.isBlank())
                 socket.bind(new InetSocketAddress(this.ip_loopback, 0));
             this.socket.connect(new InetSocketAddress(this.direccionServidor, this.puertoTCP_servidor), 5000);
             this.socket.setTcpNoDelay(true);
@@ -130,7 +134,7 @@ public class Cliente implements Runnable {
 
     private boolean solicitarID() throws IOException {
         // Enviamos nuestra solicitud inicial (grupo 0 para nueva asignacion)
-        enviarPaqueteTCP(new PaqueteSolicitudAcceso(0, this.puertoUDP_local, false));
+        enviarPaqueteTCP(new PaqueteSolicitudAcceso(0, this.puertoUDP_local, iniciar_al_conectar));
 
         // Lectura bloqueante acotada a la respuesta directa del servidor
         int bytesLeidos = streamEntrada.read(arrayTCPEntrada);
@@ -153,8 +157,18 @@ public class Cliente implements Runnable {
         // Guardamos la configuracion asignada
         this.id = respuesta.id_asignada;
         this.tam_grupo = respuesta.tam_grupo;
-        this.id_grupo = id / tam_grupo;
         this.puertoUDP_servidor = respuesta.puerto_udp_servidor;
+
+        // Inicializamos el canal UDP
+        datagramaSalida = new DatagramPacket(
+            bufferUDPSalida.array(),
+            0,
+            direccionServidor,
+            puertoUDP_servidor
+        );
+
+        // Empezamos la simulacion si iniciamos la conectar
+        iniciarSimulacion = respuesta.iniciarSimulacion;
 
         System.out.println("Registro completado con éxito. ID: " + this.id + " | Id grupo: " + this.id_grupo + " | Puerto local: " + getPuertoLocal());
         return true;
@@ -195,7 +209,7 @@ public class Cliente implements Runnable {
                         PaqueteCierreSesion cierre = new PaqueteCierreSesion();
                         cierre.LeerDe(bufferTCPEntrada);
                         System.out.println("Orden de apagado recibida desde el servidor");
-                        this.activo = false;
+                        cerrarRecursos();
                     }
 
                     default -> {
@@ -206,29 +220,35 @@ public class Cliente implements Runnable {
             }
         }
     }
-        // Bucle exclusivo para trafico UDP de simulacion entre clientes/servidor
+    // Bucle exclusivo para trafico UDP de simulacion entre clientes/servidor
     private void bucleEscuchaUDP() {
-        final long TIMEOUT_ITERACION_NS = 5_000_000_000L; // 5000 ms
+        final long TIMEOUT_ITERACION_NS = 5_000_000_000L;
+
         byte[] bufferRecepcion = new byte[1024];
         ByteBuffer bufferDecodificador = ByteBuffer.wrap(bufferRecepcion);
         DatagramPacket paqueteEntrante = new DatagramPacket(bufferRecepcion, bufferRecepcion.length);
+
         boolean enviado = false;
-        long latencia_iteracion_inicio = 0;
         boolean avisoFinImpreso = false;
+        long inicioIteracion = 0;
+        int respuestas = 0;
 
         try {
-            socketUDP.setSoTimeout(200);
-            while (activo) {
+            socketUDP.setSoTimeout(500);
 
+            while (activo) {
+                // Iniciar una nueva iteracion
                 if (iniciarSimulacion && !enviado && iteraciones != 0) {
                     updateCoords();
-                    enviarPaqueteUDP(new PaqueteIteracion(this.id, this.coords[0], this.coords[1]));
-                    latencia_iteracion_inicio = System.nanoTime();
+
                     respuestas = 0;
+                    enviarPaqueteUDP(new PaqueteIteracion(this.id, coords[0], coords[1]));
+
+                    inicioIteracion = System.nanoTime();
                     enviado = true;
                 }
 
-                // receive() bloquea este hilo sin afectar al hilo TCP
+                // Recepcion de datagramas
                 try {
                     paqueteEntrante.setLength(bufferRecepcion.length);
                     socketUDP.receive(paqueteEntrante);
@@ -236,54 +256,67 @@ public class Cliente implements Runnable {
                     bufferDecodificador.position(0);
                     bufferDecodificador.limit(paqueteEntrante.getLength());
 
-                    TipoPaquete tipo = TipoPaquete.desdeId(bufferDecodificador.get());
+                    TipoPaquete tipo =
+                            TipoPaquete.desdeId(bufferDecodificador.get());
+
                     switch (tipo) {
-                        case ITERACION: {
+                        case ITERACION -> {
                             PaqueteIteracion iter = new PaqueteIteracion();
                             iter.LeerDe(bufferDecodificador);
-                            // Procesar coordenadas del vecino y enviar ACK de vuelta si procede
                             enviarPaqueteUDP(new PaqueteRespuestaIteracion(iter.id_origen));
-                            break;
                         }
-                        case RESPUESTA_ITERACION: {
+
+                        case RESPUESTA_ITERACION -> {
                             PaqueteRespuestaIteracion ack = new PaqueteRespuestaIteracion();
                             ack.LeerDe(bufferDecodificador);
-                            // Registrar confirmacion de entrega solo si hay iteracion en curso
-                            if (enviado) {
-                                respuestas++;
-                            }
-                            break;
+                            if (enviado) respuestas++;
                         }
-                        default: break;
+
+                        default -> {}
                     }
-                } catch (SocketTimeoutException e) {
-                    // Sin datagramas en esta ventana corta; se evalua el temporizador de 5000 ms abajo
+
+                } catch (SocketTimeoutException ignored) {
+                    // Se utiliza para recuperar el control y comprobar el timeout
                 }
 
-                if (iniciarSimulacion && iteraciones != 0 && enviado) {
-                    long transcurrido = System.nanoTime() - latencia_iteracion_inicio;
-                    boolean esTimeout = transcurrido >= TIMEOUT_ITERACION_NS;
+                // Comprobar si la iteración ha terminado
+                if (iniciarSimulacion && enviado) {
 
-                    if (respuestas >= tam_grupo - 1 || esTimeout) {
+                    long transcurrido = System.nanoTime() - inicioIteracion;
+
+                    boolean completadaPorACK = respuestas >= tam_grupo - 1;
+                    boolean esTimeout = !completadaPorACK
+                            && transcurrido >= TIMEOUT_ITERACION_NS;
+
+                    if (completadaPorACK || esTimeout) {
+
                         enviado = false;
                         respuestas = 0;
+
                         if (iteraciones > 0) {
                             iteraciones--;
                         }
 
-                        enviarPaqueteTCP(new PaqueteLatencia(this.id, transcurrido / 1000000.0f, iteraciones == 0));
+                        enviarPaqueteTCP(new PaqueteLatencia( this.id, transcurrido / 1_000_000.0f, iteraciones == 0));
 
                         if (esTimeout) {
-                            System.out.println("Cliente " + this.id + ": Timeout (5000 ms), avanzando. Quedan: " + iteraciones + " iteraciones");
+                            System.out.println("Cliente " + id + ": Timeout (5000 ms), avanzando. Quedan: " +
+                                iteraciones + " iteraciones");
                         }
                     }
-                } else if (iniciarSimulacion && iteraciones == 0 && !avisoFinImpreso) {
-                    System.out.println("Cliente " + this.id + ": Iteraciones terminadas");
+                }
+
+                // Avisar cuando se han terminado las iteraciones
+                if (iniciarSimulacion && iteraciones == 0 && !avisoFinImpreso) {
+                    System.out.println("Cliente " + id + ": Iteraciones terminadas");
                     avisoFinImpreso = true;
                 }
             }
+
         } catch (IOException e) {
-            if (activo) System.err.println("Error UDP: " + e.getMessage());
+            if (activo) {
+                System.err.println("Error UDP: " + e.getMessage());
+            }
         }
     }
 
@@ -312,25 +345,12 @@ public class Cliente implements Runnable {
             paquete.escribirEn(bufferUDPSalida);
             bufferUDPSalida.flip();
 
-            DatagramPacket datagrama = new DatagramPacket(
-                bufferUDPSalida.array(),
-                bufferUDPSalida.limit(),
-                direccionServidor,
-                puertoUDP_servidor
-            );
+            datagramaSalida.setData(bufferUDPSalida.array(), 0, bufferUDPSalida.limit());
 
-            socketUDP.send(datagrama);
+            socketUDP.send(datagramaSalida);
         } finally {
             lockUDP.unlock();
         }
-    }
-
-    public int getPuertoServidor() {
-        return (socket != null && socket.isConnected()) ? socket.getPort() : -1;
-    }
-
-    public int getIteracionesRestantes() {
-        return iteraciones;
     }
 
     public void setIteraciones(int iteraciones) {
@@ -352,23 +372,28 @@ public class Cliente implements Runnable {
         if (this.socketUDP != null && !this.socketUDP.isClosed()) {
             this.socketUDP.close();
         }
-        System.out.println("Cliente " + this.id + " desactivado y recursos liberados.");
+        System.out.println("Cliente " + this.id + " desactivado y recursos liberados");
     }
     
     public void updateCoords() {
-        coords = randomCoords ? generateRandomCoords() : generateContinousCoords();
+        if(randomCoords)
+            generateRandomCoords();
+        else
+            generateContinousCoords();
     }
-    private float[] generateRandomCoords() {
-        return new float[] { (float) Math.random(), (float) Math.random() };
+    private void generateRandomCoords() {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        coords[0] = random.nextFloat();
+        coords[1] = random.nextFloat();
     }
-    
-    private float[] generateContinousCoords() {
-        float[] temp_coords = new float[2];
-        temp_coords[0] = coords[0] + coords_step * (Math.random() < 0.5 ? -1 : 1);
-        temp_coords[1] = coords[1] + coords_step * (Math.random() < 0.5 ? -1 : 1);
-        temp_coords[0] = Math.max(0, Math.min(temp_coords[0], 1));
-        temp_coords[1] = Math.max(0, Math.min(temp_coords[1], 1));
-        return temp_coords;
+    private void generateContinousCoords() {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+
+        coords[0] += coords_step * (random.nextBoolean() ? 1 : -1);
+        coords[1] += coords_step * (random.nextBoolean() ? 1 : -1);
+
+        coords[0] = Math.max(0, Math.min(coords[0], 1));
+        coords[1] = Math.max(0, Math.min(coords[1], 1));
     }
 }
 

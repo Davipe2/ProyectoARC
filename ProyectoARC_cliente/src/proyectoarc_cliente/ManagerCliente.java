@@ -21,8 +21,9 @@ public class ManagerCliente {
 
         int numeroClientes = solicitarNumeroClientes();
         int iteraciones = solicitarIteraciones();
+        boolean iniciar_al_conectar = solicitarIniciarAlConectar();
 
-        crearClientes(ipServidor, ipLoopback, numeroClientes, iteraciones);
+        crearClientes(ipServidor, ipLoopback, numeroClientes, iteraciones, iniciar_al_conectar);
     }
 
     public String solicitarIPServidor() {
@@ -39,10 +40,15 @@ public class ManagerCliente {
         return ip.isEmpty() ? "" : ip;
     }
 
-    public void crearClientes(String ipServidor, String ipLoopback, int n, int i) {
+    public boolean solicitarIniciarAlConectar() {
+        System.out.print("¿Iniciar simulacion al conectar? (s/n): ");
+        return scanner.next().equalsIgnoreCase("s");
+    }
+
+    public void crearClientes(String ipServidor, String ipLoopback, int n, int i, boolean iniciar_al_conectar) {
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             for (int j = 0; j < n; j++) {
-                Cliente c = new Cliente(ipServidor, ipLoopback);
+                Cliente c = new Cliente(ipServidor, ipLoopback, iniciar_al_conectar);
                 c.setIteraciones(i);
                 executor.submit(c);
 

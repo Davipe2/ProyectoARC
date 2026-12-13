@@ -14,7 +14,7 @@ import java.util.ArrayList;
 
 public class Servidor {
     private int tam_max_grupo;
-    private boolean activo;
+    private volatile boolean activo;
 
     private final SesionesCliente sesiones;
 
@@ -24,15 +24,10 @@ public class Servidor {
     private DatagramSocket[] socketsUDP;
 
     private ServerSocket serverSocket;
-    private DatagramSocket socketUDP;
-    private final ByteBuffer bufferUDPSalida = ByteBuffer.allocate(1024);
 
     // Buffers persistentes para operaciones del servidor
     private final byte[] arrayEntradaRegistros = new byte[1024];
     private final ByteBuffer bufferEntradaRegistros = ByteBuffer.wrap(arrayEntradaRegistros);
-
-    private final byte[] arrayEntradaTCP = new byte[1024];
-    private final ByteBuffer bufferEntradaTCP = ByteBuffer.wrap(arrayEntradaTCP);
 
     public Servidor(int _v) {
         puertoTCP = 5000;
@@ -222,11 +217,13 @@ public class Servidor {
                         PaqueteRespuestaAcceso respuesta = new PaqueteRespuestaAcceso(
                             idAsignada,
                             grupoAsignado,
-                                tam_max_grupo,
+                            tam_max_grupo,
                             puertoUdpAsignado,
                             solicitud.iniciar_al_conectar
                         );
                         sesiones.enviarPaqueteTCP(idAsignada, respuesta, bufferLocal);
+                        if(solicitud.iniciar_al_conectar)
+                            iniciarSimulacion(idAsignada, idAsignada);
 
                         notificarActualizacionTamGrupo(sesiones.getGrupo(idAsignada));
                     } else {

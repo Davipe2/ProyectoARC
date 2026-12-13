@@ -45,9 +45,6 @@ public class SesionesCliente {
         int numGruposIniciales = Math.max(1, (CAPACIDAD_INICIAL + tamMaxGrupo - 1) / tamMaxGrupo);
         this.ocupadosPorGrupo = new int[numGruposIniciales];
         this.buffersTCP = new ByteBuffer[CAPACIDAD_INICIAL];
-        for (int i = 0; i < CAPACIDAD_INICIAL; i++) {
-            this.buffersTCP[i] = ByteBuffer.allocate(TAM_BUFFER_CLIENTE);
-        }
     }
 
     private void asegurarCapacidadId(int id) {
@@ -65,11 +62,7 @@ public class SesionesCliente {
             this.coordY = Arrays.copyOf(this.coordY, nuevaCapacidad);
             this.latencias = Arrays.copyOf(this.latencias, nuevaCapacidad);
             this.simulacionIniciada = Arrays.copyOf(this.simulacionIniciada, nuevaCapacidad);
-            int anteriorCapacidad = this.buffersTCP.length;
             this.buffersTCP = Arrays.copyOf(this.buffersTCP, nuevaCapacidad);
-            for (int i = anteriorCapacidad; i < nuevaCapacidad; i++) {
-                this.buffersTCP[i] = ByteBuffer.allocate(TAM_BUFFER_CLIENTE);
-            }
         }
 
         int grupo = id / tamMaxGrupo;
@@ -98,6 +91,8 @@ public class SesionesCliente {
         coordY[id] = y;
         latencias[id] = latencia;
         this.simulacionIniciada[id] = false;
+        buffersTCP[id] = ByteBuffer.allocate(TAM_BUFFER_CLIENTE);
+        
     }
 
     public void setCoords(int id, float x, float y) {
@@ -164,7 +159,6 @@ public class SesionesCliente {
         return socketsTCP.length;
     }
 
-    // Referencias directas para iterar fuera del bucle en pantallas o cálculos
     public Socket[] getSocketsTCP() {
         return socketsTCP;
     }
@@ -235,26 +229,7 @@ public class SesionesCliente {
 
         OutputStream out = socketTCP.getOutputStream();
         out.write(bufferAux.array(), 0, bufferAux.limit());
-        out.flush();
-    }
-
-    public void enviarPaqueteUDP(int id, Paquete paquete, ByteBuffer bufferSalida, DatagramSocket socketUDP) throws IOException {
-        Socket socketTCP = socketsTCP[id];
-        if (socketTCP == null) {
-            return;
-        }
-        bufferSalida.clear();
-        paquete.escribirEn(bufferSalida);
-        bufferSalida.flip();
-
-        DatagramPacket datagrama = new DatagramPacket(
-            bufferSalida.array(),
-            bufferSalida.limit(),
-            socketTCP.getInetAddress(),
-            puertosUDP[id]
-        );
-
-        socketUDP.send(datagrama);
+        //out.flush();
     }
 
     public void enviarPaqueteUDP(int id, Paquete paquete, ByteBuffer bufferSalida,
@@ -284,8 +259,8 @@ public class SesionesCliente {
         return maxIdRegistrado;
     }
 
-    public int getNumGruposActivos() {
-        for (int id = socketsTCP.length - 1; id >= 0; id--) {
+    public synchronized int getNumGruposActivos() {
+        for (int id = maxIdRegistrado; id >= 0; id--) {
             if (socketsTCP[id] != null) {
                 return (id / tamMaxGrupo) + 1;
             }
@@ -293,7 +268,7 @@ public class SesionesCliente {
         return 0;
     }
 
-    // Siguiente id libre a partir de un id inicial (por ejemplo idGrupo * tamMaxGrupo)
+    // Siguiente id libre a partir de un id inicial
     public int siguienteIdLibreDesde(int desdeId) {
         int inicio = Math.max(0, desdeId);
         int limite = socketsTCP.length;
@@ -302,7 +277,7 @@ public class SesionesCliente {
                 return i;
             }
         }
-        return limite; // Si todos están ocupados, devolverá >= capacidad y forzará redimensionado
+        return limite; // Si todos están ocupados, devuelve >= capacidad y fuerza redimensionado
     }
 
     public Socket getSocketTCP(int id) {
@@ -312,10 +287,12 @@ public class SesionesCliente {
         return socketsTCP[id];
     }
 
-    public synchronized ArrayList<String> getConnectedIPs() {
+    public ArrayList<String> getConnectedIPs() {
         LinkedHashSet<String> ips = new LinkedHashSet<>();
 
-        for (Socket socket : socketsTCP) {
+        for (int i = 0; i <= maxIdRegistrado; i++) {
+            Socket socket = socketsTCP[i];
+
             if (socket != null && socket.getInetAddress() != null) {
                 ips.add(socket.getInetAddress().getHostAddress());
             }
