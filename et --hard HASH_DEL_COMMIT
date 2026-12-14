@@ -1,0 +1,89 @@
+[33m3ac0532[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m Limpieza de códgio y ajustados los buffers
+[33mfc69ed9[m Aumentado tiempo de latencia
+[33m13c4bce[m Anyadidobuffer al cliente
+[33m4fcf131[m Latencia calculada correctamente
+[33me1c8333[m anyadido cout de paquetes totales pra calcular los perdidos
+[33m37664f8[m Anyadido un cierre mejor al final
+[33m4e47856[m Anyadido parametro --uniform a fragment
+[33mac51182[m Anyadidos README.md en cada proyecto
+[33m9eada13[m Anyadida etiqueta DSC
+[33m8753260[m Anyadido throughput a la interfaz
+[33m0d0245d[m Anyadido contador de paquetes en servidor para calcular el througput
+[33m4b8439b[m Anyadidas variables LatenciaMediaTotal en lciente y servidor para calcular la latencia de las iteraciones y mostrarla al finalizar
+[33m4ae22e9[m Anyadida linea de fin de simualción. Muestra l aN, la V y la latencia final (que es 0) falta corregir la latencia con la latencia media
+[33mc499505[m Anyadido comando view
+[33mdbce1d5[m Limpieza de código
+[33m0ee2eac[m Limpieza de código
+[33m3a560cb[m Limpieza de código
+[33meea2db5[m Proyecto diria q listo. falta depurar algo el codigo
+[33mce1a1f8[m Bug arreglado
+[33m20a2d52[m Siguehabiendo un error con la actualizacion de grupos al conectarse nuevos
+[33m36b8c47[m Anyadida prioridad en hilos
+[33m1ff679a[m Hay un bug al mostrar el total de clientes simulados (coincide con los generados)
+[33mb70e4f4[m Cambio en el start
+[33m234e376[m Toques pequeños
+[33m39a737e[m servidor usa 8 hilos udp
+[33mcf5d950[m Anyadidos temas y modificado un poco el help
+[33m139a72e[m Arreglado alguna vista
+[33m776c65d[m buffer de socket de servidor aumentado a 8mb
+[33m7e95920[m Reescritos algunos comandos para mantener consistencia
+[33m009d9b4[m implementados hilos virtuales en cliente
+[33me70286b[m Arreglado bug con las latencias, deberían poder conectarse y desconectarse sin problemas. Falta arreglar alguna representación en lainterfaz
+[33m9e058c6[m socket se inicializa en conectar en lugar de en el constructor de cliente
+[33mcad3e15[m Esta solucionado lo de los buffers. Pero la actualización del grupo funciona mal (Hay q hacer más pruebas se dan muchos timeouts
+[33m824ee54[m Hay un bug en el servidor cuando se conectanclientes mientras la simulacion esta iniciada Comando start para iniciar a los clientes
+[33m8fcf082[m Anyadida una desconexion logica de clientes, y argumento del comando kick
+[33mc4d3111[m Bug fix. Ligero rework en el cliente con el reenvio de paquetes. Anyadidos paneles nuevos y scrolls en los paneles de vista
+[33mf396f13[m Anyadido help
+[33maf22a18[m Merge pull request #2 from Davipe2/feature/sesionCliente
+[33mfea2402[m[33m ([m[1;31morigin/feature/sesionCliente[m[33m, [m[1;32mfeature/sesionCliente[m[33m)[m Cambio de nombres de variables y algun ajuste de métodos
+[33mb8fcdfb[m Modificado SesionesCliente, ahora gestiona todos los datos de un cliente. El servidor y la ui se han modificado para seguir con este cambio.
+[33m9f702ba[m Anyadido un color verde
+[33m10f1326[m Anyadida funcionalidad comando filter
+[33m89762a2[m Anyadido movimeinto de coordendas de mnaera continua en el cliente
+[33m0996483[m Anyadidos varios paneles view. El servidor guarda una array con las coordenadas de cada cliente. Generadas aleatoriamente (por ahora)
+[33me8a708b[m Anyadidos paneles de informacion general y de ocupacion por grupo
+[33md14fb53[m Anyadidos timers para sample y refresh indepenteidnes, arreglado bug con lectura de latnecias
+[33m03bbf99[m Anyadidos timers para sample y refresh indepenteidnes, arreglado bug con lectura de latnecias
+[33m9ed2209[m Anyadido comando show en ui. Bug fix del caret
+[33m1aab8f8[m Anyadido comportamiento de latencias por iteracion, hay un booleano de control, panel de grafico anyadido en ui
+[33m181f782[m Merge pull request #1 from Davipe2/server-ui
+[33m0758952[m[33m ([m[1;31morigin/server-ui[m[33m, [m[1;32mserver-ui[m[33m)[m Implementado comuncicacion servidor-ui
+[33mbfd2739[m Anyadida linea de comandos. Anyadidos: comandos basicos, show, swap, copy
+[33m32607b2[m Separados slots de ModulePanels. Anyadida logica de slots
+[33m642446d[m Orden de paneles. Anyadido Palettes.java ModuloPanel.java
+[33m77f7360[m cambiado mensaje de timeout de bucle udp de cliente
+[33m61c9543[m implementado que cliente no deje de responder tras acabar sus iteraciones
+[33m173b5da[m anyadida ip server al constructor de cliente, manager ahora pide ip por pantalla
+[33m711ac4d[m anyadido tiempo maximo de espera en cliente
+[33mee358e5[m Anyadido contador de latencias recibidas en servidor
+[33mc8ff7c6[m cambiada logica de espera (reducir uso cpu)
+[33m7fa7258[m cambiada logica de asignacion de grupos (otra vez)
+[33ma186f48[m cambiada logica de asignacion de grupos
+[33maf1c165[m Es posible conectarse a un grupo especifico desde el lado del cliente. Variable total_conectados eliminada, utilizad los metodos del bitset de ocupacion
+[33mf547449[m Anyadida operacion AND. A partir de ahora utilizad grupos de tam_max potencia de 2
+[33m69d0aae[m Anyadido variable iniciar_al_conectar en el paquete de solicitud
+[33m34d7aa9[m Bitset de ocupacion ArrayList para clientes
+[33m94eccf7[m Hilo TCP para registros en el servidor
+[33m1662e39[m Eliminado mensaje de debug de tiempo
+[33m6c8ad79[m Funciona la demo
+[33mff1d154[m Ajustes en servidor y cliente
+[33mb5ab3a5[m El sercidor pide la v; el servidor envia su puerto udo al cliente y le asigna uno
+[33m4f1cb3d[m Servidor funcional
+[33m53baf39[m ManagerCliente solicita iteraciones
+[33m1e5adb2[m ManagerCliente ahora solicita iteraciones
+[33me3b23ed[m Faltaba un get en la sesion del cliente
+[33m6356999[m Anyadidas bucles de escucha tcp y udp en el servidor
+[33m5b28c74[m Implementado Manager (solo crea clientes)
+[33ma84fd0b[m Arreglado algun bug en Cliente.java
+[33mcac0b40[m Arreglada alguna exception
+[33m533f444[m Estructura hibrida UDP y TCP anyadida
+[33m61f3eaa[m Cliente y servidor actualizados para seguir el nuevo ENUM de tipoPaquete
+[33mfd15a12[m Implementacion de tipos de paquetes y decodificacion
+[33mbae8b60[m Estructura del serrvidor hecha
+[33m3b28690[m Errores corregidos en cliente, deberia funcionar
+[33m2fc21f5[m Estructura de cliente hecha
+[33m7c3e511[m Anyadidos paquetes de la apliacion en src/paquetes
+[33m7b6bd87[m Comenzada implementacion de iteraciones
+[33mea9d21d[m Cambiadas clases de I/O
+[33m071c65a[m commit inicial  Please enter the commit message for your changes. Lines starting  with '#' will be ignored, and an empty message aborts the commit.

@@ -119,8 +119,6 @@ public class Cliente implements Runnable {
 
             this.socketUDP = new DatagramSocket();
             this.puertoUDP_local = this.socketUDP.getLocalPort();
-            this.socketUDP.setReceiveBufferSize(4*1024);
-            this.socketUDP.setSendBufferSize(4*1024);
 
             this.socket = new Socket();
             if(!ip_loopback.isBlank())
