@@ -131,7 +131,7 @@ Ingrese la IP del servidor: 127.0.0.1
 Ingrese IP loopback (opcional, ENTER para omitir): 127.0.0.2
 Ingrese el numero de clientes a crear: 250
 Ingrese el numero de iteraciones: -1
-¿Iniciar simulacion al conectar? (s/n):
+¿Iniciar simulacion al conectar? (s/n): n
 ```
 
 ### Inicio de la simulacion

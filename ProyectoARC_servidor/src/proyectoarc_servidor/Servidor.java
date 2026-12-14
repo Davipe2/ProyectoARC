@@ -55,8 +55,8 @@ public class Servidor {
             this.socketsUDP = new DatagramSocket[NUM_HILOS_UDP];
             for (int i = 0; i < NUM_HILOS_UDP; i++) {
                 this.socketsUDP[i] = new DatagramSocket(this.puertoUDP + i);
-                this.socketsUDP[i].setReceiveBufferSize(4 * 1024 * 1024);
-                this.socketsUDP[i].setSendBufferSize(4 * 1024 * 1024);
+                this.socketsUDP[i].setReceiveBufferSize(8 * 1024 * 1024);
+                this.socketsUDP[i].setSendBufferSize(8 * 1024 * 1024);
             }
         } catch (Exception e) {}
 
@@ -125,7 +125,13 @@ public class Servidor {
 
         try {
             while (activo) {
+                paqueteEntrante.setLength(bufferRecepcion.length);
                 socket.receive(paqueteEntrante);
+                int longitud = paqueteEntrante.getLength();
+
+                if (longitud < 1) {
+                    continue;
+                }
 
                 bufferDecodificador.position(0);
                 bufferDecodificador.limit(paqueteEntrante.getLength());
