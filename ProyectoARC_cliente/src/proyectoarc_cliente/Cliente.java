@@ -225,7 +225,7 @@ public class Cliente implements Runnable {
     }
     // Bucle exclusivo para trafico UDP de simulacion entre clientes/servidor
     private void bucleEscuchaUDP() {
-        final long TIMEOUT_ITERACION_NS = 5_000_000_000L;
+        final long TIMEOUT_ITERACION_NS = 20_000_000_000L;
 
         byte[] bufferRecepcion = new byte[1024];
         ByteBuffer bufferDecodificador = ByteBuffer.wrap(bufferRecepcion);
